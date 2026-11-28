@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
+import { syncImapMailbox } from "@/lib/imap-sync";
 
 export async function POST() {
-  return NextResponse.json(
-    {
-      error:
-        "Eelvaates kasutatakse näidiskirju. Gmaili sünk on saadaval täielikus inbox-teenuses.",
-    },
-    { status: 501 },
-  );
+  try {
+    const result = await syncImapMailbox();
+    return NextResponse.json(result);
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "IMAP sünkroon ebaõnnestus.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
 }

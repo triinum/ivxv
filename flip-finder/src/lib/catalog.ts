@@ -8,19 +8,20 @@ import {
   parseWish,
   SEED_EMAILS,
   type EmailMessage,
+  type EmailSource,
   type Listing,
   type Wish,
 } from "@flip-finder/shared";
 
-const MAX_PASTE_ITEMS = 25;
+const MAX_STORED_ITEMS = 50;
 
-type StoredPaste = {
+type StoredItem = {
   email: EmailMessage;
-  listing: Listing;
+  listing: Listing | null;
 };
 
 type MemoryStore = {
-  pastes: StoredPaste[];
+  items: StoredItem[];
 };
 
 declare global {
@@ -30,7 +31,7 @@ declare global {
 
 function memoryStore(): MemoryStore {
   if (!globalThis.__flipFinderPasteStore) {
-    globalThis.__flipFinderPasteStore = { pastes: [] };
+    globalThis.__flipFinderPasteStore = { items: [] };
   }
   return globalThis.__flipFinderPasteStore;
 }
@@ -45,8 +46,25 @@ function listingFromEmail(email: EmailMessage): Listing | null {
   return { ...listing, emailId: email.id };
 }
 
+export function imapConfigured(): boolean {
+  return Boolean(
+    process.env.EAGENT_IMAP_HOST?.trim() &&
+      process.env.EAGENT_IMAP_USER?.trim() &&
+      process.env.EAGENT_IMAP_PASSWORD?.trim(),
+  );
+}
+
+/** Address Idealista/Immobiliare alerts should use. */
 export function getInboundAddress(): string {
-  return process.env.INBOUND_EMAIL || "alerts@flip-finder.local";
+  const inbound = process.env.INBOUND_EMAIL?.trim();
+  if (inbound) return inbound;
+  const imapUser = process.env.EAGENT_IMAP_USER?.trim();
+  if (imapUser) return imapUser;
+  return "alerts@flip-finder.local";
+}
+
+export function isDemoInboundAddress(address = getInboundAddress()): boolean {
+  return /\.local$/i.test(address) || address.includes("flip-finder.local");
 }
 
 export function listEmails(): EmailMessage[] {
@@ -61,10 +79,14 @@ export function listEmails(): EmailMessage[] {
         : "Ei õnnestunud kuulutust parsida (hind, aadress, pind, toad, link).",
     });
   }
-  for (const { email, listing } of memoryStore().pastes) {
+  for (const { email, listing } of memoryStore().items) {
     byId.set(email.id, {
       ...email,
-      listingId: listing.id,
+      listingId: listing?.id,
+      parseError: listing
+        ? undefined
+        : email.parseError ||
+          "Ei õnnestunud kuulutust parsida (hind, aadress, pind, toad, link).",
     });
   }
   return [...byId.values()].sort((a, b) =>
@@ -78,8 +100,8 @@ export function getInboxListings(): Listing[] {
     const listing = listingFromEmail(email);
     if (listing) listings.push(listing);
   }
-  for (const { listing } of memoryStore().pastes) {
-    listings.push(listing);
+  for (const { listing } of memoryStore().items) {
+    if (listing) listings.push(listing);
   }
   return listings;
 }
@@ -126,14 +148,55 @@ export function wishFromSearchParams(
 export function searchListings(searchParams: URLSearchParams): {
   wish: Wish;
   listings: Listing[];
-  sampleData: true;
+  sampleData: boolean;
 } {
   const wish = wishFromSearchParams(searchParams);
   return {
     wish,
     listings: filterInbox(getInboxListings(), wish),
-    sampleData: true,
+    sampleData: isDemoInboundAddress(),
   };
+}
+
+function storeItem(email: EmailMessage, listing: Listing | null) {
+  const store = memoryStore();
+  store.items = store.items.filter((p) => p.email.id !== email.id);
+  store.items.unshift({ email, listing });
+  if (store.items.length > MAX_STORED_ITEMS) {
+    store.items.length = MAX_STORED_ITEMS;
+  }
+}
+
+export function ingestInboundEmail(input: {
+  id?: string;
+  from: string;
+  subject: string;
+  text: string;
+  html?: string;
+  source: EmailSource;
+  receivedAt?: string;
+}): { email: EmailMessage; listing: Listing | null } {
+  const id =
+    input.id ??
+    `${input.source}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const email: EmailMessage = {
+    id,
+    receivedAt: input.receivedAt ?? new Date().toISOString(),
+    from: input.from,
+    to: getInboundAddress(),
+    subject: input.subject || "(ilma pealkirjata)",
+    text: input.text.slice(0, MAX_EMAIL_BODY_CHARS),
+    html: input.html,
+    source: input.source,
+  };
+  const listing = listingFromEmail(email);
+  email.listingId = listing?.id;
+  if (!listing) {
+    email.parseError =
+      "Ei õnnestunud kuulutust parsida (hind, aadress, pind, toad, link).";
+  }
+  storeItem(email, listing);
+  return { email, listing };
 }
 
 export function addPastedListing(text: string): {
@@ -141,18 +204,13 @@ export function addPastedListing(text: string): {
   listing: Listing;
 } {
   const clipped = text.slice(0, MAX_EMAIL_BODY_CHARS);
-  const id = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const email: EmailMessage = {
-    id,
-    receivedAt: new Date().toISOString(),
+  const result = ingestInboundEmail({
     from: "paste@local",
-    to: getInboundAddress(),
     subject: "Kleebitud kuulutus",
     text: clipped,
     source: "paste",
-  };
-  const listing = listingFromEmail(email);
-  if (!listing) {
+  });
+  if (!result.listing) {
     const missing = missingListingFields(extractListingFields(clipped));
     throw new Error(
       missing.length
@@ -160,28 +218,21 @@ export function addPastedListing(text: string): {
         : "Kirjast ei õnnestunud kuulutust lugeda.",
     );
   }
-  email.listingId = listing.id;
-  const store = memoryStore();
-  store.pastes = store.pastes.filter((p) => p.email.id !== id);
-  store.pastes.unshift({ email, listing });
-  if (store.pastes.length > MAX_PASTE_ITEMS) {
-    store.pastes.length = MAX_PASTE_ITEMS;
-  }
-  return { email, listing };
+  return { email: result.email, listing: result.listing };
 }
 
 export function sampleConfig() {
+  const inboundEmail = getInboundAddress();
+  const imap = imapConfigured();
   return {
-    inboundEmail: getInboundAddress(),
+    inboundEmail,
     smtpPort: null,
-    imapConfigured: false,
-    googleOAuthConfigured: Boolean(
-      process.env.GOOGLE_CLIENT_ID?.trim() &&
-        process.env.GOOGLE_CLIENT_SECRET?.trim(),
-    ),
+    imapConfigured: imap,
+    demoAddress: isDemoInboundAddress(inboundEmail),
+    googleOAuthConfigured: false,
     googleConnected: false,
     googleEmail: null,
-    sampleData: true,
-    syncMethods: { oauth: false, password: false },
+    sampleData: isDemoInboundAddress(inboundEmail) && !imap,
+    syncMethods: { oauth: false, password: imap },
   };
 }

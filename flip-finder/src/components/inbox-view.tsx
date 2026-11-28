@@ -17,6 +17,8 @@ import { publicInboxUrl } from "@/lib/services";
 type Config = {
   inboundEmail: string;
   smtpPort: number | null;
+  imapConfigured?: boolean;
+  demoAddress?: boolean;
   sampleData?: boolean;
 };
 
@@ -25,6 +27,8 @@ export function InboxView() {
   const [config, setConfig] = useState<Config | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
   const [selected, setSelected] = useState<EmailMessage | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -58,6 +62,30 @@ export function InboxView() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  async function syncMailbox() {
+    setSyncing(true);
+    setError(null);
+    try {
+      const res = await fetch(publicInboxUrl("/sync-imap"), { method: "POST" });
+      const data = (await res.json()) as {
+        imported?: number;
+        skipped?: number;
+        scanned?: number;
+        email?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Sünkroon ebaõnnestus.");
+      setBanner(
+        `Sünkroonitud${data.email ? ` (${data.email})` : ""}: ${data.imported ?? 0} kuulutust, ${data.skipped ?? 0} vahele (skaneeritud ${data.scanned ?? 0}).`,
+      );
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sünkroon ebaõnnestus.");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function pasteLetter() {
     setPasteError(null);
@@ -100,74 +128,93 @@ export function InboxView() {
         </p>
         <h1 className="text-3xl font-semibold tracking-tight">E-kirjad</h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-          Suuna Idealista / Immobiliare alertid Flip Finderi aadressile.
-          Salasõnu ega Gmaili õigusi jagama ei pea.
+          Sea Idealista / Immobiliare alert alltoodud aadressile. Flip Finder
+          loeb postkastist uued teated ja parsib kuulutused.
         </p>
       </header>
+
+      {banner ? (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm">{banner}</p>
+      ) : null}
 
       {config ? (
         <section className="space-y-5 border-y py-6">
           <div className="space-y-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              1. Kopeeri see aadress
+              1. Kopeeri see aadress Idealista alerti
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <code className="rounded bg-muted px-3 py-2 text-sm">
                 {config.inboundEmail}
               </code>
-              <Button type="button" size="sm" onClick={() => void copyAddress()}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => void copyAddress()}
+                disabled={Boolean(config.demoAddress)}
+              >
                 {copied ? "Kopeeritud" : "Kopeeri aadress"}
               </Button>
             </div>
-            {config.sampleData ? (
-              <p className="text-xs text-muted-foreground">
-                Eelvaates on näidiskirjad. Tõeline suunamine töötab, kui
-                inbox-teenus võtab SMTP-d vastu.
+            {config.demoAddress ? (
+              <p className="text-sm text-destructive">
+                See on demoaadress. Sea Cursor Secretsis{" "}
+                <code className="text-xs">INBOUND_EMAIL</code> oma päris
+                postkastile (nt Gmail) — sama aadress, mida Idealista kasutab.
+                Lugemiseks lisa ka{" "}
+                <code className="text-xs">EAGENT_IMAP_HOST</code>,{" "}
+                <code className="text-xs">EAGENT_IMAP_USER</code>,{" "}
+                <code className="text-xs">EAGENT_IMAP_PASSWORD</code> (Gmail:
+                app password).
               </p>
-            ) : config.smtpPort != null ? (
+            ) : (
               <p className="text-xs text-muted-foreground">
-                SMTP port {config.smtpPort} (Docker / lokaalne vastuvõtt).
+                Idealista / Immobiliare → alert → kleebi see aadress. Gmailis
+                võid ka forwardida teise aadressilt siia.
               </p>
-            ) : null}
+            )}
           </div>
 
           <div className="space-y-2">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              2. Suuna alertid siia
+              2. Sünkroni postkast
             </p>
-            <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
-              <li>
-                Idealista / Immobiliare: sea otsingu alert e-postile või
-                forwardile.
-              </li>
-              <li>
-                Gmailis: loo filter → „Forward it“ → kleebi ülalolev aadress
-                (või Settings → Forwarding).
-              </li>
-              <li>
-                Uued teated ilmuvad allpool; otsing filtreerib need
-                automaatselt.
-              </li>
-            </ol>
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPasteOpen(true)}
-            >
-              Kleebi üks kiri
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void refresh()}
-            >
-              Värskenda
-            </Button>
+            <p className="text-sm text-muted-foreground">
+              Flip Finder tõmbab viimased kirjad IMAP-iga ja jätab alles
+              Idealista / Immobiliare teated.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                disabled={syncing || !config.imapConfigured}
+                onClick={() => void syncMailbox()}
+              >
+                {syncing ? "Sünkroniseerin…" : "Sünkroni postkast"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPasteOpen(true)}
+              >
+                Kleebi üks kiri
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void refresh()}
+              >
+                Värskenda
+              </Button>
+            </div>
+            {!config.imapConfigured ? (
+              <p className="text-xs text-muted-foreground">
+                Sünkroon ootab IMAP saladusi. Seni saad kuulutusi kleepida või
+                kasutada näidiskirju.
+              </p>
+            ) : null}
           </div>
         </section>
       ) : null}
@@ -179,7 +226,7 @@ export function InboxView() {
 
       {!loading && messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Postkast on tühi. Suuna Idealista alert ülalolevale aadressile või
+          Postkast on tühi. Sea alert ülalolevale aadressile ja sünkroni, või
           kleebi üks kiri.
         </p>
       ) : null}
