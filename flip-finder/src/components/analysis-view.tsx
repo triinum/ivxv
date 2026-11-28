@@ -1,0 +1,271 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  cashflow,
+  defaultLoanPayment,
+  defaultRenoJobs,
+  grossYield,
+  monthlyRent,
+  netYield,
+  offerPrice,
+  paybackYears,
+  profitAfterReno,
+  profitIfArv,
+  selectedRenoTotal,
+} from "@flip-finder/shared";
+import { formatArea, formatEuro, formatPct, formatRooms } from "@flip-finder/shared";
+import {
+  catastoUrl,
+  conservatoriaUrl,
+  geoportaleCatastoUrl,
+} from "@flip-finder/shared";
+import type { Listing, RenoJob } from "@flip-finder/shared";
+
+function listingPortalLabel(url: string): string {
+  if (/immobiliare\.it/i.test(url)) return "Immobiliare";
+  if (/idealista\.it/i.test(url)) return "Idealista";
+  return "kuulutus";
+}
+
+export function AnalysisView({
+  listing,
+  rentPerM2,
+}: {
+  listing: Listing;
+  rentPerM2: number;
+}) {
+  const [arv, setArv] = useState<string>("");
+  const [maintenance, setMaintenance] = useState("0");
+  const [jobs, setJobs] = useState<RenoJob[]>(() => defaultRenoJobs(listing.area));
+
+  const rent = monthlyRent(listing.area, rentPerM2);
+  const offer = offerPrice(listing.price);
+  const arvNumber = arv.trim() === "" ? null : Number(arv.replace(",", "."));
+  const arvValue =
+    arvNumber != null && Number.isFinite(arvNumber) ? arvNumber : null;
+  const profit = profitIfArv(arvValue, offer);
+  const loan = defaultLoanPayment(listing.price);
+  const maint = Number(maintenance.replace(",", ".")) || 0;
+  const flow = cashflow(rent, maint, loan);
+  const renoTotal = selectedRenoTotal(jobs);
+  const afterReno = profitAfterReno(arvValue, offer, renoTotal);
+  const gross = grossYield(rent, listing.price);
+  const net = netYield(rent, listing.price);
+  const payback = paybackYears(rent, listing.price);
+
+  const geoLink = useMemo(
+    () => geoportaleCatastoUrl(listing.address),
+    [listing.address],
+  );
+
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-10 px-5 py-10 sm:py-16">
+      <p>
+        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+          ← Tagasi
+        </Link>
+      </p>
+
+      <section className="space-y-3">
+        <h1 className="text-2xl font-semibold tracking-tight">{listing.address}</h1>
+        <p className="text-muted-foreground">
+          {formatEuro(listing.price)} · {formatRooms(listing.rooms)} ·{" "}
+          {formatArea(listing.area)}
+        </p>
+        <a
+          href={listing.listingUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-block text-sm underline underline-offset-4"
+        >
+          Ava {listingPortalLabel(listing.listingUrl)}
+        </a>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Catasto</h2>
+        <p className="text-sm text-muted-foreground">
+          Ava kadastriregister aadressi järgi. Tehingustatistikat ei pärita.
+          Visura catastale näitab particella / foglio / subalterno andmeid.
+        </p>
+        <div className="flex flex-col gap-2 text-sm">
+          <a href={catastoUrl()} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            Ava visura catastale (Agenzia delle Entrate)
+          </a>
+          <a
+            href={geoLink}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Geoportale Catasto
+          </a>
+        </div>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <h2 className="text-lg font-medium">Ostupakkumine</h2>
+        <p>
+          Ostupakkumine (90%): <strong>{formatEuro(offer)}</strong>
+        </p>
+        <div className="space-y-2">
+          <Label htmlFor="arv">ARV</Label>
+          <Input
+            id="arv"
+            inputMode="decimal"
+            placeholder="Sisesta, kui tead"
+            value={arv}
+            onChange={(e) => setArv(e.target.value)}
+          />
+        </div>
+        {profit != null ? (
+          <p>
+            Kasum: <strong>{formatEuro(profit, true)}</strong>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Kasum = ARV − ostupakkumine. ARV on tühi, kuni sisestad.
+          </p>
+        )}
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Tootlus</h2>
+        <p className="text-sm text-muted-foreground">
+          Kuuüür = {formatArea(listing.area)} × {formatEuro(rentPerM2, true)}/m² ={" "}
+          <strong>{formatEuro(rent, true)}</strong>
+        </p>
+        <dl className="space-y-2 text-sm">
+          <Row label="Brutotootlus" value={gross != null ? formatPct(gross) : "—"} />
+          <Row
+            label="Netotootlus"
+            value={net != null ? formatPct(net) : "—"}
+          />
+          <Row
+            label="Tasuvusaeg"
+            value={payback != null ? `${payback.toLocaleString("et-EE", { maximumFractionDigits: 1 })} a` : "—"}
+          />
+        </dl>
+        <div className="space-y-2 pt-2">
+          <Label htmlFor="hooldus">Spese condominiali / hooldus kuus</Label>
+          <Input
+            id="hooldus"
+            inputMode="decimal"
+            value={maintenance}
+            onChange={(e) => setMaintenance(e.target.value)}
+          />
+        </div>
+        <p className="text-sm">
+          Mutuo (70%, 4%, 25 a, annuiteet): {formatEuro(loan, true)}
+        </p>
+        <p>
+          Rahavoog: <strong>{formatEuro(flow, true)}</strong>
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Rahavoog = üür − spese − laenumakse. Netotootlus arvestab ~10%
+          ostukulusid (imposta di registro + notary).
+        </p>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <h2 className="text-lg font-medium">Remont</h2>
+        <ul className="space-y-3">
+          {jobs.map((job) => (
+            <li key={job.key} className="flex items-start gap-3">
+              <Checkbox
+                checked={job.enabled}
+                onCheckedChange={(c) =>
+                  setJobs((all) =>
+                    all.map((j) =>
+                      j.key === job.key ? { ...j, enabled: Boolean(c) } : j,
+                    ),
+                  )
+                }
+                className="mt-1"
+              />
+              <div className="flex-1 space-y-1">
+                <p className="text-sm font-medium">{job.label}</p>
+                {job.enabled ? (
+                  <Input
+                    inputMode="decimal"
+                    value={job.amount}
+                    onChange={(e) =>
+                      setJobs((all) =>
+                        all.map((j) =>
+                          j.key === job.key
+                            ? { ...j, amount: Number(e.target.value) || 0 }
+                            : j,
+                        ),
+                      )
+                    }
+                  />
+                ) : null}
+                {job.key === "ristrutturazione" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Vaikimisi eluruumi pind × 900 €/m² (Itaalia täisremont).
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Ei korrutata kogu põrandapinnaga.
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p>Valitud tööd: {formatEuro(renoTotal)}</p>
+        {afterReno != null ? (
+          <p>
+            Kasum pärast remonti: <strong>{formatEuro(afterReno, true)}</strong>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Kasum pärast remonti vajab ARV-d.
+          </p>
+        )}
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Conservatoria</h2>
+        <p className="text-sm text-muted-foreground">
+          Omanikku ja hüpoteeki (ipoteca) automaatselt ei loeta. Ava
+          registri immobiliari käsitsi.
+        </p>
+        <a
+          href={conservatoriaUrl()}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          Ava visure ipotecarie
+        </a>
+      </section>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}

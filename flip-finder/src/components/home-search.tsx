@@ -1,0 +1,465 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  formatArea,
+  formatEuro,
+  formatRooms,
+  parseWish,
+  wishSummary,
+} from "@flip-finder/shared";
+import type { Listing, Wish } from "@flip-finder/shared";
+import { publicInboxUrl } from "@/lib/services";
+
+const PLACEHOLDER =
+  "Leia Abruzzos odav pind, mida renoveerida";
+
+const EXAMPLES = [
+  "Leia Abruzzos odav pind, mida renoveerida",
+  "Milano, kuni 300 000 €, vähemalt 50 m², 2–3 tuba",
+  "Sicilia odav da ristrutturare",
+  "Pescara, kuni 80 000 €, renoveerimiseks",
+];
+
+type ListingsResponse = {
+  wish: Wish;
+  listings: Listing[];
+  error?: string;
+};
+
+function listingPortalLabel(url: string): string {
+  if (/immobiliare\.it/i.test(url)) return "Immobiliare";
+  if (/idealista\.it/i.test(url)) return "Idealista";
+  return "Kuulutus";
+}
+
+export function HomeSearch() {
+  const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [wish, setWish] = useState<Wish | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
+
+  const parsed = useMemo(() => parseWish(query), [query]);
+  const chips = useMemo(() => wishSummary(parsed), [parsed]);
+
+  const fetchList = useCallback(async (next: Wish) => {
+    setLoading(true);
+    setError(null);
+    const params = new URLSearchParams();
+    params.set("q", next.raw);
+    if (next.location) params.set("location", next.location);
+    if (next.region) params.set("region", next.region);
+    if (next.maxPrice != null) params.set("maxPrice", String(next.maxPrice));
+    if (next.minArea != null) params.set("minArea", String(next.minArea));
+    if (next.roomsMin != null) params.set("roomsMin", String(next.roomsMin));
+    if (next.roomsMax != null) params.set("roomsMax", String(next.roomsMax));
+    if (next.rentPerM2 != null) params.set("rentPerM2", String(next.rentPerM2));
+    if (next.cheap) params.set("cheap", "1");
+    if (next.renovate) params.set("renovate", "1");
+    try {
+      const res = await fetch(publicInboxUrl(`/listings?${params.toString()}`));
+      const data = (await res.json()) as ListingsResponse;
+      if (!res.ok) throw new Error(data.error || "Nimekirja ei õnnestunud laadida.");
+      setWish(data.wish);
+      setListings(data.listings);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Nimekirja ei õnnestunud laadida.");
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  function submit(nextQuery?: string) {
+    const q = nextQuery ?? query;
+    if (nextQuery != null) setQuery(nextQuery);
+    const next = parseWish(q);
+    setSubmitted(true);
+    setShowFilters(false);
+    void fetchList(next);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+    }
+  }
+
+  function applyFilters() {
+    if (!wish) return;
+    void fetchList({ ...wish, raw: query });
+  }
+
+  async function pasteLetter() {
+    setPasteError(null);
+    const res = await fetch(publicInboxUrl("/paste"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: pasteText }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setPasteError(data.error ?? "Kirja ei õnnestunud lisada.");
+      return;
+    }
+    setPasteOpen(false);
+    setPasteText("");
+    if (submitted && wish) void fetchList(wish);
+  }
+
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-16 sm:py-28">
+      <header className="space-y-3">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          Italia
+        </p>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Flip Finder
+        </h1>
+        <p className="max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
+          Kirjuta vabalt, mida otsid — asukoht, eelarve, renoveerimine.
+          Flip Finder filtreerib postkastist sobivad Idealista / Immobiliare
+          kuulutused.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Eelvaade kasutab näidiskirju (Abruzzo, Milano, Sicilia jt).
+        </p>
+        <p>
+          <Link
+            href="/postkast"
+            className="text-sm underline underline-offset-4"
+          >
+            Ava postkast
+          </Link>
+        </p>
+      </header>
+
+      <form
+        className="mt-10 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="wish">Mida otsid?</Label>
+          <Textarea
+            id="wish"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={PLACEHOLDER}
+            rows={3}
+            className="resize-none text-base"
+          />
+          {query.trim() && chips.length > 0 ? (
+            <ul className="flex flex-wrap gap-2 pt-1">
+              {chips.map((chip) => (
+                <li
+                  key={chip}
+                  className="rounded-md bg-muted px-2.5 py-1 text-xs text-muted-foreground"
+                >
+                  {chip}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Näide: asukoht + odav + renoveerida — parameetrid tuvastatakse
+              automaatselt.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              className="max-w-full truncate rounded-md border px-2.5 py-1 text-left text-xs text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+              onClick={() => submit(ex)}
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+        <Button type="submit" size="lg" disabled={loading || !query.trim()}>
+          Otsi kuulutusi
+        </Button>
+      </form>
+
+      {submitted ? (
+        <section className="mt-12 space-y-6">
+          {wish ? (
+            <p className="text-sm text-muted-foreground">
+              Filtreerin:{" "}
+              <span className="text-foreground">
+                {wishSummary(wish).join(" · ") || wish.raw}
+              </span>
+            </p>
+          ) : null}
+
+          <div>
+            <button
+              type="button"
+              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              Täpsusta parameetreid
+            </button>
+            {showFilters ? (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <FilterField
+                  label="Piirkond"
+                  value={wish?.region ?? wish?.location ?? ""}
+                  onChange={(v) =>
+                    setWish((w) => ({
+                      ...(w ?? parsed),
+                      location: v || undefined,
+                      region: v || undefined,
+                    }))
+                  }
+                />
+                <FilterField
+                  label="Max hind"
+                  type="number"
+                  value={wish?.maxPrice ?? ""}
+                  onChange={(v) =>
+                    setWish((w) => ({
+                      ...(w ?? parsed),
+                      maxPrice: v ? Number(v) : undefined,
+                    }))
+                  }
+                />
+                <FilterField
+                  label="Min pind"
+                  type="number"
+                  value={wish?.minArea ?? ""}
+                  onChange={(v) =>
+                    setWish((w) => ({
+                      ...(w ?? parsed),
+                      minArea: v ? Number(v) : undefined,
+                    }))
+                  }
+                />
+                <FilterField
+                  label="Toad"
+                  value={roomsDisplay(wish ?? parsed)}
+                  onChange={(v) =>
+                    setWish((w) => ({ ...(w ?? parsed), ...parseRoomsField(v) }))
+                  }
+                />
+                <FilterField
+                  label="Üür €/m²"
+                  type="number"
+                  value={wish?.rentPerM2 ?? ""}
+                  onChange={(v) =>
+                    setWish((w) => ({
+                      ...(w ?? parsed),
+                      rentPerM2: v ? Number(v) : undefined,
+                    }))
+                  }
+                />
+                <div className="col-span-2 flex flex-wrap items-end gap-3 sm:col-span-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(wish?.renovate)}
+                      onChange={(e) =>
+                        setWish((w) => ({
+                          ...(w ?? parsed),
+                          renovate: e.target.checked,
+                        }))
+                      }
+                    />
+                    Renoveerimiseks
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(wish?.cheap)}
+                      onChange={(e) =>
+                        setWish((w) => ({
+                          ...(w ?? parsed),
+                          cheap: e.target.checked,
+                          maxPrice: e.target.checked
+                            ? w?.maxPrice ?? 120000
+                            : w?.maxPrice,
+                        }))
+                      }
+                    />
+                    Odav
+                  </label>
+                  <Button type="button" variant="outline" onClick={applyFilters}>
+                    Rakenda
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {loading ? (
+            <p className="text-sm text-muted-foreground">Otsin postkastist…</p>
+          ) : null}
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {!loading && !error && listings.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Postkastis ei ole selle sooviga kuulutusi. Proovi teist
+              piirkonda või ava postkast.
+            </p>
+          ) : null}
+
+          {!loading && listings.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-muted-foreground">
+                    <th className="py-2 pr-3 font-medium">Aadress</th>
+                    <th className="py-2 pr-3 font-medium">Hind</th>
+                    <th className="py-2 pr-3 font-medium">Toad</th>
+                    <th className="py-2 pr-3 font-medium">Pindala</th>
+                    <th className="py-2 pr-3 font-medium">Portaal</th>
+                    <th className="py-2 font-medium" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {listings.map((listing) => {
+                    const rent = wish?.rentPerM2 ?? 0;
+                    const href = `/objekt/${listing.id}?rent=${encodeURIComponent(String(rent))}`;
+                    return (
+                      <tr key={listing.id} className="border-b last:border-0">
+                        <td className="py-3 pr-3 font-medium">
+                          <span>{listing.address}</span>
+                          {listing.needsRenovation ? (
+                            <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                              da ristrutturare
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="py-3 pr-3 whitespace-nowrap">
+                          {formatEuro(listing.price)}
+                        </td>
+                        <td className="py-3 pr-3">{formatRooms(listing.rooms)}</td>
+                        <td className="py-3 pr-3 whitespace-nowrap">
+                          {formatArea(listing.area)}
+                        </td>
+                        <td className="py-3 pr-3">
+                          <a
+                            href={listing.listingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline underline-offset-4"
+                          >
+                            {listingPortalLabel(listing.listingUrl)}
+                          </a>
+                        </td>
+                        <td className="py-3 text-right">
+                          <Link
+                            href={href}
+                            className={buttonVariants({ size: "sm" })}
+                          >
+                            Arvuta see
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            className="text-[11px] text-muted-foreground/70 underline-offset-4 hover:underline"
+            onClick={() => setPasteOpen(true)}
+          >
+            Kleebi kiri
+          </button>
+        </section>
+      ) : null}
+
+      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kleebi kiri</DialogTitle>
+            <DialogDescription>
+              Ainult lühifaktid: hind, aadress, pind, toad ja Idealista või
+              Immobiliare link.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            rows={8}
+            placeholder={
+              "Prezzo: 48 000 €\nIndirizzo: Via Roma 14, Sulmona, Abruzzo\nSuperficie: 85 m²\nLocali: 3\nStato: da ristrutturare\nhttps://www.idealista.it/immobile/4400101/"
+            }
+          />
+          {pasteError ? <p className="text-sm text-destructive">{pasteError}</p> : null}
+          <Button type="button" onClick={() => void pasteLetter()}>
+            Lisa postkasti
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function roomsDisplay(wish: Wish): string {
+  if (wish.roomsMin == null && wish.roomsMax == null) return "";
+  if (wish.roomsMin != null && wish.roomsMax != null && wish.roomsMin !== wish.roomsMax) {
+    return `${wish.roomsMin}–${wish.roomsMax}`;
+  }
+  return String(wish.roomsMin ?? wish.roomsMax ?? "");
+}
+
+function parseRoomsField(value: string): Pick<Wish, "roomsMin" | "roomsMax"> {
+  const m = value.trim().match(/^(\d+)\s*[–\-]\s*(\d+)$/);
+  if (m) return { roomsMin: Number(m[1]), roomsMax: Number(m[2]) };
+  if (!value.trim()) return { roomsMin: undefined, roomsMax: undefined };
+  const n = Number(value.trim());
+  if (!Number.isFinite(n)) return { roomsMin: undefined, roomsMax: undefined };
+  return { roomsMin: n, roomsMax: n };
+}
+
+function FilterField({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string | number;
+  onChange: (v: string) => void;
+  type?: string;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs">{label}</Label>
+      <Input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
