@@ -1,6 +1,9 @@
 import { matchRegion } from "./regions";
 import type { Listing } from "./types";
 
+/** Cap body size so regex work stays bounded. */
+export const MAX_EMAIL_BODY_CHARS = 20_000;
+
 function toNumber(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
   let s = raw.trim().replace(/\s/g, "");
@@ -42,8 +45,15 @@ function find(text: string, patterns: RegExp[]): string | undefined {
   return undefined;
 }
 
+/** Italian/European money amount without overlapping quantifiers. */
+const MONEY =
+  String.raw`(\d{1,3}(?:[.\s]\d{3}){0,4}(?:[.,]\d{1,2})?|\d{4,12}(?:[.,]\d{1,2})?)`;
+
+/** Area figure: digits with optional decimal, no free-form spaces. */
+const AREA_NUM = String.raw`(\d{1,6}(?:[.,]\d{1,2})?)`;
+
 export function emailBodyToText(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().slice(0, MAX_EMAIL_BODY_CHARS);
   if (/<[a-z][\s\S]*>/i.test(trimmed)) return stripHtml(trimmed);
   return trimmed;
 }
@@ -57,35 +67,41 @@ export function parseEmailListing(
 
   const price = toNumber(
     find(body, [
-      /(?:hind|prezzo|price|prezzo di vendita)[:\s]+([\d.\s]+(?:[.,]\d+)?)\s*(?:€|eur)/i,
-      /€\s*([\d.\s]+(?:[.,]\d+)?)/i,
-      /([\d.\s]{4,})\s*(?:€|eur)/i,
+      new RegExp(
+        String.raw`(?:hind|prezzo|price|prezzo di vendita)[:\s]+${MONEY}\s{0,5}(?:€|eur)`,
+        "i",
+      ),
+      new RegExp(String.raw`€\s{0,5}${MONEY}`, "i"),
+      new RegExp(String.raw`${MONEY}\s{0,5}(?:€|eur)`, "i"),
     ]),
   );
 
   const address = find(body, [
-    /(?:aadress|indirizzo|address|via\/piazza)[:\s]+([^\n]+)/i,
-    /(?:objekt|immobile|oggetto)[:\s]+([^\n]+)/i,
+    /(?:aadress|indirizzo|address|via\/piazza)[:\s]+([^\n]{2,120})/i,
+    /(?:objekt|immobile|oggetto)[:\s]+([^\n]{2,120})/i,
     /((?:Via|Viale|Piazza|Corso|Vicolo)\s+[^\n,]{2,80},\s*[A-Za-zÀ-ÿ' -]{2,40})/i,
   ]);
 
   const area = toNumber(
     find(body, [
-      /(?:pind(?:ala)?|superficie|surface|mq)[:\s]+([\d.\s]+(?:[.,]\d+)?)\s*(?:m²|m2|m|mq)?/i,
-      /([\d.\s]+(?:[.,]\d+)?)\s*(?:m²|m2|mq)\b/i,
+      new RegExp(
+        String.raw`(?:pind(?:ala)?|superficie|surface|mq)[:\s]+${AREA_NUM}\s{0,5}(?:m²|m2|m|mq)?`,
+        "i",
+      ),
+      new RegExp(String.raw`${AREA_NUM}\s{0,5}(?:m²|m2|mq)\b`, "i"),
     ]),
   );
 
   const rooms = toNumber(
     find(body, [
-      /(?:toad|locali|stanze|rooms|camere)[:\s]+(\d+)/i,
-      /(\d+)\s*(?:tuba|locali|stanze|camere|vani)/i,
+      /(?:toad|locali|stanze|rooms|camere)[:\s]+(\d{1,2})/i,
+      /(\d{1,2})\s*(?:tuba|locali|stanze|camere|vani)/i,
     ]),
   );
 
   const listingUrl = find(body, [
-    /(https?:\/\/(?:www\.)?idealista\.it\/[^\s"'<>]+)/i,
-    /(https?:\/\/(?:www\.)?immobiliare\.it\/[^\s"'<>]+)/i,
+    /(https?:\/\/(?:www\.)?idealista\.it\/[^\s"'<>]{1,200})/i,
+    /(https?:\/\/(?:www\.)?immobiliare\.it\/[^\s"'<>]{1,200})/i,
   ]);
 
   if (!price || !address || !area || !rooms || !listingUrl) return null;

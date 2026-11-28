@@ -1,5 +1,6 @@
 import {
   filterInbox,
+  MAX_EMAIL_BODY_CHARS,
   parseEmailListing,
   parseWish,
   SEED_EMAILS,
@@ -8,8 +9,15 @@ import {
   type Wish,
 } from "@flip-finder/shared";
 
+const MAX_PASTE_ITEMS = 25;
+
+type StoredPaste = {
+  email: EmailMessage;
+  listing: Listing;
+};
+
 type MemoryStore = {
-  emails: EmailMessage[];
+  pastes: StoredPaste[];
 };
 
 declare global {
@@ -19,7 +27,7 @@ declare global {
 
 function memoryStore(): MemoryStore {
   if (!globalThis.__flipFinderPasteStore) {
-    globalThis.__flipFinderPasteStore = { emails: [] };
+    globalThis.__flipFinderPasteStore = { pastes: [] };
   }
   return globalThis.__flipFinderPasteStore;
 }
@@ -40,7 +48,7 @@ export function getInboundAddress(): string {
 
 export function listEmails(): EmailMessage[] {
   const byId = new Map<string, EmailMessage>();
-  for (const email of [...SEED_EMAILS, ...memoryStore().emails]) {
+  for (const email of SEED_EMAILS) {
     const listing = listingFromEmail(email);
     byId.set(email.id, {
       ...email,
@@ -50,6 +58,12 @@ export function listEmails(): EmailMessage[] {
         : "Ei õnnestunud kuulutust parsida (hind, aadress, pind, toad, link).",
     });
   }
+  for (const { email, listing } of memoryStore().pastes) {
+    byId.set(email.id, {
+      ...email,
+      listingId: listing.id,
+    });
+  }
   return [...byId.values()].sort((a, b) =>
     a.receivedAt < b.receivedAt ? 1 : -1,
   );
@@ -57,9 +71,12 @@ export function listEmails(): EmailMessage[] {
 
 export function getInboxListings(): Listing[] {
   const listings: Listing[] = [];
-  for (const email of listEmails()) {
+  for (const email of SEED_EMAILS) {
     const listing = listingFromEmail(email);
     if (listing) listings.push(listing);
+  }
+  for (const { listing } of memoryStore().pastes) {
+    listings.push(listing);
   }
   return listings;
 }
@@ -120,6 +137,7 @@ export function addPastedListing(text: string): {
   email: EmailMessage;
   listing: Listing;
 } {
+  const clipped = text.slice(0, MAX_EMAIL_BODY_CHARS);
   const id = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const email: EmailMessage = {
     id,
@@ -127,7 +145,7 @@ export function addPastedListing(text: string): {
     from: "paste@local",
     to: getInboundAddress(),
     subject: "Kleebitud kuulutus",
-    text,
+    text: clipped,
     source: "paste",
   };
   const listing = listingFromEmail(email);
@@ -138,8 +156,11 @@ export function addPastedListing(text: string): {
   }
   email.listingId = listing.id;
   const store = memoryStore();
-  store.emails = store.emails.filter((e) => e.id !== id);
-  store.emails.unshift(email);
+  store.pastes = store.pastes.filter((p) => p.email.id !== id);
+  store.pastes.unshift({ email, listing });
+  if (store.pastes.length > MAX_PASTE_ITEMS) {
+    store.pastes.length = MAX_PASTE_ITEMS;
+  }
   return { email, listing };
 }
 

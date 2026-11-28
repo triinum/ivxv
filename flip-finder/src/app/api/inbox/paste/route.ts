@@ -1,10 +1,24 @@
 import { NextResponse } from "next/server";
+import { MAX_EMAIL_BODY_CHARS } from "@flip-finder/shared";
 import { addPastedListing } from "@/lib/catalog";
 
+function isJsonContentType(request: Request): boolean {
+  const raw = request.headers.get("content-type") || "";
+  const media = raw.split(";")[0]?.trim().toLowerCase() ?? "";
+  return media === "application/json";
+}
+
 export async function POST(request: Request) {
+  if (!isJsonContentType(request)) {
+    return NextResponse.json(
+      { error: "Content-Type peab olema application/json." },
+      { status: 415 },
+    );
+  }
+
   try {
     const body = (await request.json()) as { text?: string };
-    const text = body.text?.trim() ?? "";
+    const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text) {
       return NextResponse.json(
         {
@@ -12,6 +26,14 @@ export async function POST(request: Request) {
             "Kleebi kiri, milles on hind, aadress, pind, toad ja Idealista või Immobiliare link.",
         },
         { status: 400 },
+      );
+    }
+    if (text.length > MAX_EMAIL_BODY_CHARS) {
+      return NextResponse.json(
+        {
+          error: `Kiri on liiga pikk (max ${MAX_EMAIL_BODY_CHARS} märki).`,
+        },
+        { status: 413 },
       );
     }
     const result = addPastedListing(text);

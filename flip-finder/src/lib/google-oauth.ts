@@ -3,7 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 const SCOPES = [
   "openid",
   "email",
-  "https://mail.google.com/",
+  // Read-only Gmail — enough for Idealista/Immobiliare alerts
+  "https://www.googleapis.com/auth/gmail.readonly",
 ].join(" ");
 
 export function googleConfigured(): boolean {
