@@ -12,6 +12,7 @@ import {
   defaultLoanPayment,
   defaultRenoJobs,
   grossYield,
+  materialCostBreakdown,
   monthlyRent,
   netYield,
   offerPrice,
@@ -26,6 +27,7 @@ import {
   conservatoriaUrl,
   geoportaleCatastoUrl,
 } from "@flip-finder/shared";
+import { Button } from "@/components/ui/button";
 import type { Listing, RenoJob } from "@flip-finder/shared";
 
 function listingPortalLabel(url: string): string {
@@ -44,6 +46,11 @@ export function AnalysisView({
   const [arv, setArv] = useState<string>("");
   const [maintenance, setMaintenance] = useState("0");
   const [jobs, setJobs] = useState<RenoJob[]>(() => defaultRenoJobs(listing.area));
+
+  const materials = useMemo(
+    () => materialCostBreakdown(listing.area),
+    [listing.area],
+  );
 
   const rent = monthlyRent(listing.area, rentPerM2);
   const offer = offerPrice(listing.price);
@@ -64,6 +71,16 @@ export function AnalysisView({
     () => geoportaleCatastoUrl(listing.address),
     [listing.address],
   );
+
+  function applyMaterialsToReno() {
+    setJobs((all) =>
+      all.map((j) =>
+        j.key === "ristrutturazione"
+          ? { ...j, enabled: true, amount: materials.total }
+          : { ...j, enabled: false },
+      ),
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-10 px-5 py-10 sm:py-16">
@@ -178,6 +195,48 @@ export function AnalysisView({
           Rahavoog = üür − spese − laenumakse. Netotootlus arvestab ~10%
           ostukulusid (imposta di registro + notary).
         </p>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <h2 className="text-lg font-medium">Materjalide eelarve (DIY)</h2>
+        <p className="text-sm text-muted-foreground">{materials.note}</p>
+        <p className="text-xs text-muted-foreground">
+          Mall {materials.referenceArea} m² → skaleeritud {formatArea(materials.area)}{" "}
+          (×{materials.scale.toLocaleString("et-EE", { maximumFractionDigits: 2 })}).
+        </p>
+        <div className="space-y-5">
+          {materials.categories.map((cat) => (
+            <div key={cat.id} className="space-y-2">
+              <h3 className="text-sm font-medium">{cat.title}</h3>
+              <ul className="space-y-3">
+                {cat.lines.map((line) => (
+                  <li key={line.id} className="text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium">{line.title}</span>
+                      <span className="shrink-0 tabular-nums">
+                        {formatEuro(line.amount)}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {line.detail}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground">
+                Alamsumma: {formatEuro(cat.subtotal)}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p>
+          Materjalid kokku: <strong>{formatEuro(materials.total)}</strong>
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={applyMaterialsToReno}>
+          Kasuta seda remondi summana
+        </Button>
       </section>
 
       <Separator />
