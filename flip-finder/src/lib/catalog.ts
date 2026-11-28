@@ -1,7 +1,9 @@
 import {
+  extractListingFields,
   filterInbox,
   MAX_EMAIL_BODY_CHARS,
   MAX_WISH_CHARS,
+  missingListingFields,
   parseEmailListing,
   parseWish,
   SEED_EMAILS,
@@ -151,8 +153,11 @@ export function addPastedListing(text: string): {
   };
   const listing = listingFromEmail(email);
   if (!listing) {
+    const missing = missingListingFields(extractListingFields(clipped));
     throw new Error(
-      "Kirjast ei õnnestunud lugeda hinda, aadressi, pinda, tubade arvu ja Idealista/Immobiliare linki.",
+      missing.length
+        ? `Puudu: ${missing.join(", ")}. Lisa ka kuulutuse Idealista/Immobiliare URL, kui seda pole.`
+        : "Kirjast ei õnnestunud kuulutust lugeda.",
     );
   }
   email.listingId = listing.id;

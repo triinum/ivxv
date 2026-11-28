@@ -244,7 +244,8 @@ export function InboxView() {
           <DialogHeader>
             <DialogTitle>Kleebi kiri</DialogTitle>
             <DialogDescription>
-              Idealista / Immobiliare teate tekst või lühifaktid lingiga.
+              Kleebi kuulutuse tekst ja kindlasti ka Idealista / Immobiliare URL
+              (brauseri aadressiribalt).
             </DialogDescription>
           </DialogHeader>
           <Textarea

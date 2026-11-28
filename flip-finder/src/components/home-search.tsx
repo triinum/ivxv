@@ -402,8 +402,8 @@ export function HomeSearch() {
           <DialogHeader>
             <DialogTitle>Kleebi kiri</DialogTitle>
             <DialogDescription>
-              Ainult lühifaktid: hind, aadress, pind, toad ja Idealista või
-              Immobiliare link.
+              Kleebi kuulutuse tekst ja kindlasti ka Idealista / Immobiliare URL
+              (brauseri aadressiribalt).
             </DialogDescription>
           </DialogHeader>
           <Textarea
