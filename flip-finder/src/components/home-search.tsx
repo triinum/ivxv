@@ -137,8 +137,8 @@ export function HomeSearch() {
         </h1>
         <p className="max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
           Kirjuta vabalt, mida otsid — asukoht, eelarve, renoveerimine.
-          Flip Finder filtreerib postkastist sobivad Idealista / Immobiliare
-          kuulutused.
+          Flip Finder filtreerib postkasti suunatud Idealista / Immobiliare
+          alertid.
         </p>
         <p className="text-xs text-muted-foreground">
           Eelvaade kasutab näidiskirju (Abruzzo, Milano, Sicilia jt).
@@ -148,7 +148,7 @@ export function HomeSearch() {
             href="/postkast"
             className="text-sm underline underline-offset-4"
           >
-            Ava postkast
+            Suuna alertid postkasti
           </Link>
         </p>
       </header>

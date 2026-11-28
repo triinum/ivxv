@@ -17,11 +17,12 @@ import { publicInboxUrl } from "@/lib/services";
 
 type Config = {
   inboundEmail: string;
-  smtpPort: number;
+  smtpPort: number | null;
   imapConfigured: boolean;
   googleOAuthConfigured: boolean;
   googleConnected: boolean;
   googleEmail: string | null;
+  sampleData?: boolean;
 };
 
 export function InboxView() {
@@ -37,6 +38,7 @@ export function InboxView() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [showExtras, setShowExtras] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -84,12 +86,14 @@ export function InboxView() {
           ? `Gmail ühendatud: ${email}. Võid nüüd sünkroonida.`
           : "Gmail ühendatud. Võid nüüd sünkroonida.",
       );
+      setShowExtras(true);
       void refresh();
     } else if (gmail === "error") {
       setBanner(
         searchParams.get("reason") ||
           "Gmaili ühendamine ebaõnnestus. Proovi uuesti.",
       );
+      setShowExtras(true);
     }
   }, [searchParams, refresh]);
 
@@ -170,8 +174,8 @@ export function InboxView() {
         </p>
         <h1 className="text-3xl font-semibold tracking-tight">E-kirjad</h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-          Ühenda Gmail OAuthiga (ilma salasõnata) või kleebi Idealista /
-          Immobiliare teade. Alertide forward töötab ka SMTP kaudu.
+          Suuna Idealista / Immobiliare alertid Flip Finderi aadressile.
+          Salasõnu ega Gmaili õigusi jagama ei pea.
         </p>
       </header>
 
@@ -180,105 +184,142 @@ export function InboxView() {
       ) : null}
 
       {config ? (
-        <section className="space-y-4 border-y py-5">
+        <section className="space-y-5 border-y py-6">
           <div className="space-y-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Gmail (OAuth)
-            </p>
-            {config.googleConnected ? (
-              <p className="text-sm">
-                Ühendatud: <strong>{config.googleEmail}</strong>
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {config.googleOAuthConfigured
-                  ? "Gmail pole veel ühendatud. Salasõna jagamist ei ole vaja."
-                  : "OAuth ootab GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET seadistust."}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {config.googleOAuthConfigured && !config.googleConnected ? (
-                <a
-                  href="/api/oauth/google/start"
-                  className={buttonVariants({ size: "sm" })}
-                >
-                  Ühenda Gmail
-                </a>
-              ) : null}
-
-              {config.googleConnected ? (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={syncing}
-                    onClick={() => void syncImap()}
-                  >
-                    {syncing ? "Sünkroniseerin…" : "Sünkroni Gmail"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void disconnectGoogle()}
-                  >
-                    Ühenda lahti
-                  </Button>
-                </>
-              ) : null}
-              {!config.googleConnected && config.imapConfigured ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={syncing}
-                  onClick={() => void syncImap()}
-                >
-                  {syncing ? "Sünkroniseerin…" : "Sünkroni IMAP"}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-3 border-t pt-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Sisenev aadress / SMTP
+              1. Kopeeri see aadress
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <code className="rounded bg-muted px-3 py-2 text-sm">
                 {config.inboundEmail}
               </code>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copyAddress()}
-              >
-                {copied ? "Kopeeritud" : "Kopeeri"}
+              <Button type="button" size="sm" onClick={() => void copyAddress()}>
+                {copied ? "Kopeeritud" : "Kopeeri aadress"}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              SMTP port {config.smtpPort} (Docker / lokaalne).
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPasteOpen(true)}
-              >
-                Kleebi kiri
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void refresh()}
-              >
-                Värskenda
-              </Button>
-            </div>
+            {config.sampleData ? (
+              <p className="text-xs text-muted-foreground">
+                Eelvaates on näidiskirjad. Tõeline suunamine töötab, kui
+                inbox-teenus võtab SMTP-d vastu.
+              </p>
+            ) : config.smtpPort != null ? (
+              <p className="text-xs text-muted-foreground">
+                SMTP port {config.smtpPort} (Docker / lokaalne vastuvõtt).
+              </p>
+            ) : null}
           </div>
+
+          <div className="space-y-2">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              2. Suuna alertid siia
+            </p>
+            <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+              <li>
+                Idealista / Immobiliare: sea otsingu alert e-postile või
+                forwardile.
+              </li>
+              <li>
+                Gmailis: loo filter → „Forward it“ → kleebi ülalolev aadress
+                (või Settings → Forwarding).
+              </li>
+              <li>
+                Uued teated ilmuvad allpool; otsing filtreerib need
+                automaatselt.
+              </li>
+            </ol>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPasteOpen(true)}
+            >
+              Kleebi üks kiri
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void refresh()}
+            >
+              Värskenda
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowExtras((v) => !v)}
+            >
+              {showExtras ? "Peida muud valikud" : "Muud valikud"}
+            </Button>
+          </div>
+
+          {showExtras ? (
+            <div className="space-y-3 border-t pt-4">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Valikuline: Gmail OAuth / IMAP
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Ainult kui tahad sünkroonida olemasolevat postkasti. Forward
+                jääb lihtsamaks — õigusi jagada ei ole vaja.
+              </p>
+              {config.googleConnected ? (
+                <p className="text-sm">
+                  Ühendatud: <strong>{config.googleEmail}</strong>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {config.googleOAuthConfigured
+                    ? "Gmail pole ühendatud."
+                    : "OAuth ootab GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET seadistust."}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {config.googleOAuthConfigured && !config.googleConnected ? (
+                  <a
+                    href="/api/oauth/google/start"
+                    className={buttonVariants({ size: "sm", variant: "outline" })}
+                  >
+                    Ühenda Gmail
+                  </a>
+                ) : null}
+                {config.googleConnected ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={syncing}
+                      onClick={() => void syncImap()}
+                    >
+                      {syncing ? "Sünkroniseerin…" : "Sünkroni Gmail"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void disconnectGoogle()}
+                    >
+                      Ühenda lahti
+                    </Button>
+                  </>
+                ) : null}
+                {!config.googleConnected && config.imapConfigured ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={syncing}
+                    onClick={() => void syncImap()}
+                  >
+                    {syncing ? "Sünkroniseerin…" : "Sünkroni IMAP"}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -289,8 +330,8 @@ export function InboxView() {
 
       {!loading && messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Postkast on tühi. Ühenda Gmail, saada SMTP kiri või kleebi Idealista
-          teade.
+          Postkast on tühi. Suuna Idealista alert ülalolevale aadressile või
+          kleebi üks kiri.
         </p>
       ) : null}
 
