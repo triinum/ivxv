@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -18,54 +17,37 @@ import { publicInboxUrl } from "@/lib/services";
 type Config = {
   inboundEmail: string;
   smtpPort: number | null;
-  imapConfigured: boolean;
-  googleOAuthConfigured: boolean;
-  googleConnected: boolean;
-  googleEmail: string | null;
   sampleData?: boolean;
 };
 
 export function InboxView() {
-  const searchParams = useSearchParams();
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
   const [selected, setSelected] = useState<EmailMessage | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [banner, setBanner] = useState<string | null>(null);
-  const [showExtras, setShowExtras] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [msgRes, cfgRes, oauthRes] = await Promise.all([
+      const [msgRes, cfgRes] = await Promise.all([
         fetch(publicInboxUrl("/messages")),
         fetch(publicInboxUrl("/config")),
-        fetch("/api/oauth/status"),
       ]);
       const msgData = (await msgRes.json()) as {
         messages?: EmailMessage[];
         error?: string;
       };
       const cfgData = (await cfgRes.json()) as Config & { error?: string };
-      const oauthData = (await oauthRes.json()) as {
-        googleOAuthConfigured?: boolean;
-      };
       if (!msgRes.ok) throw new Error(msgData.error || "Postkasti ei saanud.");
       if (!cfgRes.ok) throw new Error(cfgData.error || "Seaded puuduvad.");
       setMessages(msgData.messages ?? []);
-      setConfig({
-        ...cfgData,
-        googleOAuthConfigured: Boolean(
-          oauthData.googleOAuthConfigured || cfgData.googleOAuthConfigured,
-        ),
-      });
+      setConfig(cfgData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Postkasti ei saanud.");
     } finally {
@@ -76,62 +58,6 @@ export function InboxView() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-
-  useEffect(() => {
-    const gmail = searchParams.get("gmail");
-    if (gmail === "connected") {
-      const email = searchParams.get("email");
-      setBanner(
-        email
-          ? `Gmail ühendatud: ${email}. Võid nüüd sünkroonida.`
-          : "Gmail ühendatud. Võid nüüd sünkroonida.",
-      );
-      setShowExtras(true);
-      void refresh();
-    } else if (gmail === "error") {
-      setBanner(
-        searchParams.get("reason") ||
-          "Gmaili ühendamine ebaõnnestus. Proovi uuesti.",
-      );
-      setShowExtras(true);
-    }
-  }, [searchParams, refresh]);
-
-  async function syncImap() {
-    setSyncing(true);
-    setError(null);
-    try {
-      const res = await fetch(publicInboxUrl("/sync-imap"), { method: "POST" });
-      const data = (await res.json()) as {
-        imported?: number;
-        skipped?: number;
-        method?: string;
-        error?: string;
-      };
-      if (!res.ok) throw new Error(data.error || "IMAP sünkroon ebaõnnestus.");
-      setBanner(
-        `Sünkroonitud (${data.method === "oauth" ? "Gmail OAuth" : "IMAP"}): ${data.imported ?? 0} kuulutust, ${data.skipped ?? 0} vahele.`,
-      );
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "IMAP sünkroon ebaõnnestus.");
-    } finally {
-      setSyncing(false);
-    }
-  }
-
-  async function disconnectGoogle() {
-    setError(null);
-    const res = await fetch(publicInboxUrl("/oauth/google/disconnect"), {
-      method: "POST",
-    });
-    if (!res.ok) {
-      setError("Gmaili lahtiühendamine ebaõnnestus.");
-      return;
-    }
-    setBanner("Gmail lahti ühendatud.");
-    await refresh();
-  }
 
   async function pasteLetter() {
     setPasteError(null);
@@ -178,10 +104,6 @@ export function InboxView() {
           Salasõnu ega Gmaili õigusi jagama ei pea.
         </p>
       </header>
-
-      {banner ? (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm">{banner}</p>
-      ) : null}
 
       {config ? (
         <section className="space-y-5 border-y py-6">
@@ -246,80 +168,7 @@ export function InboxView() {
             >
               Värskenda
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowExtras((v) => !v)}
-            >
-              {showExtras ? "Peida muud valikud" : "Muud valikud"}
-            </Button>
           </div>
-
-          {showExtras ? (
-            <div className="space-y-3 border-t pt-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                Valikuline: Gmail OAuth / IMAP
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Ainult kui tahad sünkroonida olemasolevat postkasti. Forward
-                jääb lihtsamaks — õigusi jagada ei ole vaja.
-              </p>
-              {config.googleConnected ? (
-                <p className="text-sm">
-                  Ühendatud: <strong>{config.googleEmail}</strong>
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {config.googleOAuthConfigured
-                    ? "Gmail pole ühendatud."
-                    : "OAuth ootab GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET seadistust."}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {config.googleOAuthConfigured && !config.googleConnected ? (
-                  <a
-                    href="/api/oauth/google/start"
-                    className={buttonVariants({ size: "sm", variant: "outline" })}
-                  >
-                    Ühenda Gmail
-                  </a>
-                ) : null}
-                {config.googleConnected ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={syncing}
-                      onClick={() => void syncImap()}
-                    >
-                      {syncing ? "Sünkroniseerin…" : "Sünkroni Gmail"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void disconnectGoogle()}
-                    >
-                      Ühenda lahti
-                    </Button>
-                  </>
-                ) : null}
-                {!config.googleConnected && config.imapConfigured ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={syncing}
-                    onClick={() => void syncImap()}
-                  >
-                    {syncing ? "Sünkroniseerin…" : "Sünkroni IMAP"}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
         </section>
       ) : null}
 

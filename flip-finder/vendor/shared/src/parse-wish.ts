@@ -4,35 +4,50 @@ import type { Wish } from "./types";
 /** Default ceiling when user says "odav" / cheap without a number. */
 export const CHEAP_MAX_PRICE = 120_000;
 
+/** Cap wish text so regex work stays linear. */
+export const MAX_WISH_CHARS = 500;
+
 function toNumber(raw: string): number | undefined {
   const n = Number(raw.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Amount like 300 000 or 18,5 — requires thousand groups or plain digits. */
+const AMOUNT = String.raw`(\d{1,3}(?:[.\s]\d{3})+(?:[.,]\d{1,2})?|\d{1,8}(?:[.,]\d{1,2})?)`;
+
 export function parseWish(raw: string): Wish {
-  const text = raw.trim();
+  const text = raw.trim().slice(0, MAX_WISH_CHARS);
   const wish: Wish = { raw: text };
   if (!text) return wish;
 
   const maxPrice = text.match(
-    /(?:kuni|fino\s+a|max|fino|alla|under)\s+([\d\s]+(?:[.,]\d+)?)\s*(?:€|eur|euro)?/i,
+    new RegExp(
+      String.raw`(?:kuni|fino\s+a|max|fino|alla|under)\s{1,5}${AMOUNT}\s{0,3}(?:€|eur|euro)?`,
+      "i",
+    ),
   );
   if (maxPrice) wish.maxPrice = toNumber(maxPrice[1]);
 
   const minArea = text.match(
-    /(?:vähemalt|almeno|min)\s+([\d\s]+(?:[.,]\d+)?)\s*(?:m²|m2|m|mq)/i,
+    new RegExp(
+      String.raw`(?:vähemalt|almeno|min)\s{1,5}${AMOUNT}\s{0,3}(?:m²|m2|m|mq)`,
+      "i",
+    ),
   );
   if (minArea) wish.minArea = toNumber(minArea[1]);
 
   const rent = text.match(
-    /(?:üür|affitto|rent)\s+([\d\s]+(?:[.,]\d+)?)\s*(?:€|eur)?\s*\/?\s*(?:m²|m2|m|mq)/i,
+    new RegExp(
+      String.raw`(?:üür|affitto|rent)\s{1,5}${AMOUNT}\s{0,3}(?:€|eur)?(?:\s{0,2}\/\s{0,2}|\s{0,3})(?:m²|m2|m|mq)`,
+      "i",
+    ),
   );
   if (rent) wish.rentPerM2 = toNumber(rent[1]);
 
   const roomRange = text.match(
-    /(\d+)\s*[–\-]\s*(\d+)\s*(?:tuba|locali|stanze|camere)/i,
+    /(\d{1,2})\s*[–\-]\s*(\d{1,2})\s*(?:tuba|locali|stanze|camere)/i,
   );
-  const roomSingle = text.match(/(\d+)\s*(?:tuba|locali|stanze|camere)/i);
+  const roomSingle = text.match(/(\d{1,2})\s*(?:tuba|locali|stanze|camere)/i);
   if (roomRange) {
     wish.roomsMin = toNumber(roomRange[1]);
     wish.roomsMax = toNumber(roomRange[2]);

@@ -1,6 +1,7 @@
 import {
   filterInbox,
   MAX_EMAIL_BODY_CHARS,
+  MAX_WISH_CHARS,
   parseEmailListing,
   parseWish,
   SEED_EMAILS,
@@ -94,7 +95,7 @@ function num(v: string | null): number | undefined {
 export function wishFromSearchParams(
   searchParams: URLSearchParams,
 ): Wish {
-  const q = searchParams.get("q") ?? "";
+  const q = (searchParams.get("q") ?? "").slice(0, MAX_WISH_CHARS);
   const wish = parseWish(q);
   return {
     ...wish,

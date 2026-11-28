@@ -47,7 +47,7 @@ function find(text: string, patterns: RegExp[]): string | undefined {
 
 /** Italian/European money amount without overlapping quantifiers. */
 const MONEY =
-  String.raw`(\d{1,3}(?:[.\s]\d{3}){0,4}(?:[.,]\d{1,2})?|\d{4,12}(?:[.,]\d{1,2})?)`;
+  String.raw`(\d{1,3}(?:[.\s]\d{3})+(?:[.,]\d{1,2})?|\d{4,12}(?:[.,]\d{1,2})?)`;
 
 /** Area figure: digits with optional decimal, no free-form spaces. */
 const AREA_NUM = String.raw`(\d{1,6}(?:[.,]\d{1,2})?)`;
