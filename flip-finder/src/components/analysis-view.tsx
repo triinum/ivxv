@@ -411,15 +411,10 @@ export function AnalysisView({
           ))}
         </ul>
         <p>Valitud tööd: {formatEuro(renoTotal)}</p>
-        {afterReno != null ? (
-          <p>
-            Kasum pärast remonti: <strong>{formatEuro(afterReno, true)}</strong>
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Kasum pärast remonti vajab ARV-d.
-          </p>
-        )}
+        <p>
+          Kasum pärast remonti:{" "}
+          <strong>{formatEuro(afterReno ?? 0, true)}</strong>
+        </p>
       </section>
 
       <Separator />
