@@ -15,4 +15,6 @@ export * from "./registers";
 export * from "./regions";
 export * from "./seed-emails";
 export * from "./material-costs";
+export * from "./omi-bands";
+export * from "./deal-memo";
 

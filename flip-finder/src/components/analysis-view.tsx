@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
+  buildDealMemo,
   cashflow,
+  compareListingToOmi,
   defaultLoanPayment,
   defaultRenoJobs,
   grossYield,
@@ -52,7 +54,15 @@ export function AnalysisView({
     [listing.area],
   );
 
-  const rent = monthlyRent(listing.area, rentPerM2);
+  const omi = useMemo(
+    () => compareListingToOmi(listing, rentPerM2),
+    [listing, rentPerM2],
+  );
+
+  const effectiveRentPerM2 =
+    rentPerM2 > 0 ? rentPerM2 : (omi.band.rentMin + omi.band.rentMax) / 2;
+
+  const rent = monthlyRent(listing.area, effectiveRentPerM2);
   const offer = offerPrice(listing.price);
   const arvNumber = arv.trim() === "" ? null : Number(arv.replace(",", "."));
   const arvValue =
@@ -66,6 +76,29 @@ export function AnalysisView({
   const gross = grossYield(rent, listing.price);
   const net = netYield(rent, listing.price);
   const payback = paybackYears(rent, listing.price);
+
+  const memo = useMemo(
+    () =>
+      buildDealMemo({
+        listing,
+        offer,
+        rentPerM2: effectiveRentPerM2,
+        netYield: net,
+        cashflow: flow,
+        renoTotal,
+        omi: compareListingToOmi(listing, effectiveRentPerM2),
+        profitAfterReno: afterReno,
+      }),
+    [
+      listing,
+      offer,
+      effectiveRentPerM2,
+      net,
+      flow,
+      renoTotal,
+      afterReno,
+    ],
+  );
 
   const geoLink = useMemo(
     () => geoportaleCatastoUrl(listing.address),
@@ -103,6 +136,68 @@ export function AnalysisView({
           className="inline-block text-sm underline underline-offset-4"
         >
           Ava {listingPortalLabel(listing.listingUrl)}
+        </a>
+        <p className="text-sm text-muted-foreground">
+          {Math.round(omi.listingPerM2).toLocaleString("et-EE")} €/m² ·{" "}
+          {omi.band.region}
+        </p>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Go / no-go</h2>
+        <p className="text-base font-semibold tracking-tight">{memo.title}</p>
+        <p className="text-sm text-muted-foreground">
+          Skoor {memo.score}/100 · {memo.summary}
+        </p>
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+          {memo.bullets.map((b) => (
+            <li key={b}>{b}</li>
+          ))}
+        </ul>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">OMI-stiilis turg</h2>
+        <p className="text-sm text-muted-foreground">{omi.band.note}</p>
+        <dl className="space-y-2 text-sm">
+          <Row
+            label="Kuulutus"
+            value={`${Math.round(omi.listingPerM2).toLocaleString("et-EE")} €/m²`}
+          />
+          <Row
+            label={`Müük ${omi.band.region}`}
+            value={`${omi.band.saleMin.toLocaleString("et-EE")}–${omi.band.saleMax.toLocaleString("et-EE")} €/m²`}
+          />
+          <Row
+            label="Vs vahemik"
+            value={
+              omi.vsSale === "below"
+                ? "alla vahemiku"
+                : omi.vsSale === "above"
+                  ? "üle vahemiku"
+                  : "vahemikus"
+            }
+          />
+          <Row
+            label="Üür (piirkond)"
+            value={`${omi.band.rentMin}–${omi.band.rentMax} €/m²/kuu`}
+          />
+          <Row
+            label="Kasutatud üür"
+            value={`${effectiveRentPerM2.toLocaleString("et-EE", { maximumFractionDigits: 1 })} €/m²${rentPerM2 > 0 ? "" : " (OMI keskpaik)"}`}
+          />
+        </dl>
+        <a
+          href="https://www.agenziaentrate.gov.it/portale/schede/fabbricatiterreni/omi/iniziative-omi"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-block text-sm underline underline-offset-4"
+        >
+          Ametlik OMI (Agenzia delle Entrate)
         </a>
       </section>
 
@@ -162,8 +257,12 @@ export function AnalysisView({
       <section className="space-y-3">
         <h2 className="text-lg font-medium">Tootlus</h2>
         <p className="text-sm text-muted-foreground">
-          Kuuüür = {formatArea(listing.area)} × {formatEuro(rentPerM2, true)}/m² ={" "}
+          Kuuüür = {formatArea(listing.area)} ×{" "}
+          {formatEuro(effectiveRentPerM2, true)}/m² ={" "}
           <strong>{formatEuro(rent, true)}</strong>
+          {rentPerM2 <= 0
+            ? " (üüri ei antud — kasutatud piirkonna OMI keskpunkti)"
+            : ""}
         </p>
         <dl className="space-y-2 text-sm">
           <Row label="Brutotootlus" value={gross != null ? formatPct(gross) : "—"} />
