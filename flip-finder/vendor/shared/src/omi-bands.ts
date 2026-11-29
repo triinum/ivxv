@@ -112,3 +112,50 @@ export function compareListingToOmi(
         : "unknown",
   };
 }
+
+export type ArvEstimate = {
+  arv: number;
+  perM2: number;
+  /** As-is market mid vs post-reno lean toward band max. */
+  mode: "as-is" | "after-reno";
+  basis: string;
+};
+
+function roundMoney(n: number): number {
+  if (n >= 100_000) return Math.round(n / 1000) * 1000;
+  if (n >= 10_000) return Math.round(n / 500) * 500;
+  return Math.round(n / 100) * 100;
+}
+
+/**
+ * Estimate After Repair Value from regional OMI-style sale bands × area.
+ * After reno → lean toward zone max (buono); otherwise zone midpoint.
+ */
+export function estimateArv(
+  listing: Listing,
+  opts?: { afterReno?: boolean },
+): ArvEstimate {
+  const band = omiBandForListing(listing);
+  const saleMid = (band.saleMin + band.saleMax) / 2;
+  const afterReno =
+    opts?.afterReno ?? Boolean(listing.needsRenovation);
+
+  // Post-reno: 35% mid + 65% max. As-is: midpoint.
+  const perM2 = afterReno
+    ? saleMid * 0.35 + band.saleMax * 0.65
+    : saleMid;
+
+  const raw = listing.area > 0 ? perM2 * listing.area : perM2;
+  // Floor: at least asking (conservative ARV shouldn't invent a crash below list)
+  const floored = Math.max(raw, listing.price);
+  const arv = roundMoney(floored);
+
+  return {
+    arv,
+    perM2: listing.area > 0 ? arv / listing.area : perM2,
+    mode: afterReno ? "after-reno" : "as-is",
+    basis: afterReno
+      ? `${band.region}: pärast remonti ~${Math.round(perM2)} €/m² (OMI kesk–max) × ${listing.area} m²`
+      : `${band.region}: turu keskpunkt ~${Math.round(perM2)} €/m² × ${listing.area} m²`,
+  };
+}

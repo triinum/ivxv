@@ -13,6 +13,7 @@ import {
   compareListingToOmi,
   defaultLoanPayment,
   defaultRenoJobs,
+  estimateArv,
   grossYield,
   materialCostBreakdown,
   monthlyRent,
@@ -45,7 +46,7 @@ export function AnalysisView({
   listing: Listing;
   rentPerM2: number;
 }) {
-  const [arv, setArv] = useState<string>("");
+  const [arvOverride, setArvOverride] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState("0");
   const [jobs, setJobs] = useState<RenoJob[]>(() => defaultRenoJobs(listing.area));
 
@@ -59,19 +60,32 @@ export function AnalysisView({
     [listing, rentPerM2],
   );
 
+  const renoTotal = selectedRenoTotal(jobs);
+  const afterRenoMode = listing.needsRenovation || renoTotal > 0;
+
+  const arvEstimate = useMemo(
+    () => estimateArv(listing, { afterReno: afterRenoMode }),
+    [listing, afterRenoMode],
+  );
+
   const effectiveRentPerM2 =
     rentPerM2 > 0 ? rentPerM2 : (omi.band.rentMin + omi.band.rentMax) / 2;
 
   const rent = monthlyRent(listing.area, effectiveRentPerM2);
   const offer = offerPrice(listing.price);
-  const arvNumber = arv.trim() === "" ? null : Number(arv.replace(",", "."));
+  const arvParsed =
+    arvOverride != null && arvOverride.trim() !== ""
+      ? Number(arvOverride.replace(",", "."))
+      : null;
   const arvValue =
-    arvNumber != null && Number.isFinite(arvNumber) ? arvNumber : null;
+    arvParsed != null && Number.isFinite(arvParsed)
+      ? arvParsed
+      : arvEstimate.arv;
+  const arvIsAuto = arvOverride == null;
   const profit = profitIfArv(arvValue, offer);
   const loan = defaultLoanPayment(listing.price);
   const maint = Number(maintenance.replace(",", ".")) || 0;
   const flow = cashflow(rent, maint, loan);
-  const renoTotal = selectedRenoTotal(jobs);
   const afterReno = profitAfterReno(arvValue, offer, renoTotal);
   const gross = grossYield(rent, listing.price);
   const net = netYield(rent, listing.price);
@@ -236,20 +250,30 @@ export function AnalysisView({
           <Input
             id="arv"
             inputMode="decimal"
-            placeholder="Sisesta, kui tead"
-            value={arv}
-            onChange={(e) => setArv(e.target.value)}
+            value={arvIsAuto ? String(arvEstimate.arv) : (arvOverride ?? "")}
+            onChange={(e) => setArvOverride(e.target.value)}
           />
+          <p className="text-xs text-muted-foreground">
+            {arvIsAuto ? "Automaatne: " : "Käsitsi: "}
+            {arvEstimate.basis}
+            {!arvIsAuto ? (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => setArvOverride(null)}
+                >
+                  taasta arvutus ({formatEuro(arvEstimate.arv)})
+                </button>
+              </>
+            ) : null}
+          </p>
         </div>
-        {profit != null ? (
-          <p>
-            Kasum: <strong>{formatEuro(profit, true)}</strong>
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Kasum = ARV − ostupakkumine. ARV on tühi, kuni sisestad.
-          </p>
-        )}
+        <p>
+          Kasum (ARV − pakkumine):{" "}
+          <strong>{formatEuro(profit ?? 0, true)}</strong>
+        </p>
       </section>
 
       <Separator />
