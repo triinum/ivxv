@@ -34,17 +34,24 @@ const GROUP_ORDER: AcquisitionCostGroup[] = [
 export function PurchaseCostsTool({
   defaultPrice,
   defaultLoanPct = 70,
+  loanPct: loanPctControlled,
+  onLoanPctChange,
   onBreakdownChange,
 }: {
   defaultPrice: number;
   /** Match analysis mutuo LTV so mortgage closing lines show by default. */
   defaultLoanPct?: number;
+  /** Controlled LTV % when analysis financing drives mortgage fees. */
+  loanPct?: string;
+  onLoanPctChange?: (value: string) => void;
   onBreakdownChange?: (total: number, allIn: number, ratio: number) => void;
 }) {
   const [price, setPrice] = useState(String(Math.round(defaultPrice)));
   const [profile, setProfile] = useState<PurchaseProfile>("seconda-casa");
   const [agency, setAgency] = useState(true);
-  const [loanPct, setLoanPct] = useState(String(defaultLoanPct));
+  const [loanPctInternal, setLoanPctInternal] = useState(String(defaultLoanPct));
+  const loanPct = loanPctControlled ?? loanPctInternal;
+  const setLoanPct = onLoanPctChange ?? setLoanPctInternal;
   const [rendita, setRendita] = useState("");
   const [foreignExtras, setForeignExtras] = useState(true);
 

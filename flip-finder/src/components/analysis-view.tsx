@@ -10,12 +10,17 @@ import { Separator } from "@/components/ui/separator";
 import {
   acquisitionCosts,
   buildDealMemo,
+  capRate,
+  cashNeeded,
+  cashOnCash,
   cashflow,
   compareListingToOmi,
-  defaultLoanPayment,
   defaultRenoJobs,
+  downPayment,
   estimateArv,
   grossYield,
+  loanPaymentFor,
+  loanPrincipal,
   materialCostBreakdown,
   monthlyRent,
   offerPrice,
@@ -27,6 +32,8 @@ import {
   capitalRenoPerM2ForRegion,
   YIELD_RESERVE,
   LOAN_LTV,
+  LOAN_RATE,
+  LOAN_YEARS,
   OMI_DATA_META,
   DATA_SOURCES,
   ANCE_PREZZARI_HUB,
@@ -67,6 +74,11 @@ export function AnalysisView({
 }) {
   const [arvOverride, setArvOverride] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState("0");
+  const [ltvPct, setLtvPct] = useState(String(Math.round(LOAN_LTV * 100)));
+  const [loanRatePct, setLoanRatePct] = useState(
+    String(Math.round(LOAN_RATE * 10000) / 100),
+  );
+  const [loanYears, setLoanYears] = useState(String(LOAN_YEARS));
   const [liveBand, setLiveBand] = useState<OmiBand | null>(null);
   const [jobs, setJobs] = useState<RenoJob[]>(() =>
     defaultRenoJobs(listing.area, listing.region),
@@ -168,7 +180,19 @@ export function AnalysisView({
       : arvEstimate.arv;
   const arvIsAuto = arvOverride == null;
   const profit = profitIfArv(arvValue, offer);
-  const loan = defaultLoanPayment(listing.price);
+  const ltv =
+    Math.min(
+      1,
+      Math.max(0, (Number(ltvPct.replace(",", ".")) || LOAN_LTV * 100) / 100),
+    );
+  const loanRate =
+    Math.max(0, (Number(loanRatePct.replace(",", ".")) || LOAN_RATE * 100) / 100);
+  const years = Math.max(
+    1,
+    Math.round(Number(loanYears.replace(",", ".")) || LOAN_YEARS),
+  );
+  const financed = loanPrincipal(offer, ltv);
+  const loan = loanPaymentFor(offer, ltv, loanRate, years);
   const maint = Number(maintenance.replace(",", ".")) || 0;
   const flow = cashflow(rent, maint, loan);
   const afterReno = profitAfterReno(arvValue, offer, renoTotal);
@@ -178,12 +202,23 @@ export function AnalysisView({
         purchasePrice: offer,
         profile: "seconda-casa",
         includeAgency: true,
-        loanAmount: Math.round(offer * LOAN_LTV),
+        loanAmount: financed,
         includeForeignExtras: true,
       }),
-    [offer],
+    [offer, financed],
   );
+  const effectiveClosingTotal = closingTotal ?? closing.total;
   const effectiveClosingRatio = closingRatio ?? closing.totalPct;
+  const equityDown = downPayment(offer, financed);
+  const cashIn = cashNeeded({
+    purchasePrice: offer,
+    financed,
+    purchaseCosts: effectiveClosingTotal,
+    rehabCosts: renoTotal,
+  });
+  const noiAnnual = (rent - maint) * 12 * (1 - YIELD_RESERVE);
+  const cap = capRate(noiAnnual, offer);
+  const coc = cashOnCash(flow * 12, cashIn);
   const gross = grossYield(rent, listing.price);
   const net =
     listing.price > 0
@@ -325,6 +360,34 @@ export function AnalysisView({
           {Math.round(omi.listingPerM2).toLocaleString("et-EE")} €/m² ·{" "}
           {omi.band.region}
         </p>
+      </section>
+
+      <section
+        aria-label="Peamised näitajad"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        <Kpi
+          label="Cash needed"
+          value={formatEuro(cashIn)}
+          hint="Omafinantseering + closing + reno"
+        />
+        <Kpi
+          label="Cash flow"
+          value={`${formatEuro(flow, true)}/kuu`}
+          hint="Üür − spese − mutuo"
+          tone={flow >= 0 ? "go" : "bad"}
+        />
+        <Kpi
+          label="Cap rate"
+          value={cap != null ? formatPct(cap) : "—"}
+          hint="NOI / ostupakkumine"
+        />
+        <Kpi
+          label="CoC"
+          value={coc != null ? formatPct(coc) : "—"}
+          hint="Aastane rahavoog / cash needed"
+          tone={coc != null && coc >= 0.08 ? "go" : undefined}
+        />
       </section>
 
       <section className="ff-panel space-y-3 p-5 sm:p-6">
@@ -634,9 +697,97 @@ export function AnalysisView({
 
       <Separator />
 
+      <section className="ff-panel space-y-4 p-5 sm:p-6">
+        <div className="space-y-1">
+          <h2 className="font-display text-xl font-semibold">
+            Ost, reno ja rahastus
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            DealCheck-stiilis cash needed: kui palju peab laual olema enne
+            võtmeid.
+          </p>
+        </div>
+
+        <dl className="space-y-2 text-sm">
+          <Row label="Ostupakkumine" value={formatEuro(offer)} />
+          <Row
+            label={`Miinus mutuo (${Math.round(ltv * 100)}% LTV)`}
+            value={`− ${formatEuro(financed)}`}
+          />
+          <Row label="Omafinantseering" value={formatEuro(equityDown)} />
+          <Row
+            label="Sulgemiskulud"
+            value={`+ ${formatEuro(effectiveClosingTotal)}`}
+          />
+          <Row label="Remont (valitud)" value={`+ ${formatEuro(renoTotal)}`} />
+          <div className="flex items-baseline justify-between gap-4 border-t border-border pt-2 font-medium">
+            <dt>Cash needed kokku</dt>
+            <dd className="tabular-nums">{formatEuro(cashIn)}</dd>
+          </div>
+        </dl>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="ltv">LTV %</Label>
+            <Input
+              id="ltv"
+              inputMode="decimal"
+              value={ltvPct}
+              onChange={(e) => setLtvPct(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="loan-rate">Intress %</Label>
+            <Input
+              id="loan-rate"
+              inputMode="decimal"
+              value={loanRatePct}
+              onChange={(e) => setLoanRatePct(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="loan-years">Aastaid</Label>
+            <Input
+              id="loan-years"
+              inputMode="numeric"
+              value={loanYears}
+              onChange={(e) => setLoanYears(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <dl className="space-y-2 text-sm">
+          <Row
+            label="Mutuo kuumakse"
+            value={formatEuro(loan, true)}
+          />
+          <Row
+            label="ARV"
+            value={
+              arvValue != null
+                ? `${formatEuro(arvValue)} (${Math.round(arvValue / listing.area).toLocaleString("et-EE")} €/m²)`
+                : "—"
+            }
+          />
+          <Row
+            label="Kasum pärast remonti"
+            value={formatEuro(afterReno ?? 0, true)}
+          />
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          Remont tuleb all olevast „Remont“ plokist; sulgemiskulud uuenevad
+          „Kõik sulgemiskulud“ tööriistast. Cap rate = NOI (üürireserviga) /
+          ostupakkumine; CoC = 12 × rahavoog / cash needed.
+        </p>
+      </section>
+
+      <Separator />
+
       <PurchaseCostsTool
         defaultPrice={offer}
-        defaultLoanPct={70}
+        defaultLoanPct={Math.round(ltv * 100)}
+        loanPct={ltvPct}
+        onLoanPctChange={setLtvPct}
         onBreakdownChange={onClosingChange}
       />
 
@@ -691,18 +842,22 @@ export function AnalysisView({
           />
         </div>
         <p className="text-sm">
-          Mutuo (70%, 4%, 25 a, annuiteet): {formatEuro(loan, true)}
+          Mutuo ({Math.round(ltv * 100)}%, {(loanRate * 100).toLocaleString("et-EE", { maximumFractionDigits: 2 })}%, {years} a):{" "}
+          {formatEuro(loan, true)}
         </p>
-        <p>
-          Rahavoog: <strong>{formatEuro(flow, true)}</strong>
-        </p>
+        <dl className="space-y-2 text-sm">
+          <Row label="Rahavoog / kuu" value={formatEuro(flow, true)} />
+          <Row label="Cap rate" value={cap != null ? formatPct(cap) : "—"} />
+          <Row label="Cash on cash" value={coc != null ? formatPct(coc) : "—"} />
+          <Row label="Cash needed" value={formatEuro(cashIn)} />
+        </dl>
         <p className="text-xs text-muted-foreground">
           Rahavoog = üür − spese − laenumakse. Netotootlus arvestab sulgemiskulusid{" "}
           {formatPct(effectiveClosingRatio)}
           {closingAllIn != null || closing.total > 0
-            ? ` (kokku ${formatEuro(closingTotal ?? closing.total)}, all-in ${formatEuro(closingAllIn ?? closing.allInCost)})`
+            ? ` (kokku ${formatEuro(effectiveClosingTotal)}, all-in ${formatEuro(closingAllIn ?? closing.allInCost)})`
             : ""}
-          — vt ülal „Kõik sulgemiskulud“.
+          — vt ülal „Kõik sulgemiskulud“ ja „Ost, reno ja rahastus“.
         </p>
       </section>
 
@@ -888,7 +1043,39 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd>{value}</dd>
+      <dd className="tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function Kpi({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  tone?: "go" | "bad";
+}) {
+  const valueClass =
+    tone === "go"
+      ? "text-[var(--go)]"
+      : tone === "bad"
+        ? "text-destructive"
+        : "text-foreground";
+  return (
+    <div className="ff-panel space-y-1 p-3 sm:p-4">
+      <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        {label}
+      </p>
+      <p
+        className={`font-display text-lg font-semibold tracking-tight tabular-nums sm:text-xl ${valueClass}`}
+      >
+        {value}
+      </p>
+      <p className="text-[0.7rem] leading-4 text-muted-foreground">{hint}</p>
     </div>
   );
 }

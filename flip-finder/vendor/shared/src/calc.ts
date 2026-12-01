@@ -58,7 +58,64 @@ export function annuityPayment(
 }
 
 export function defaultLoanPayment(price: number): number {
-  return annuityPayment(price * LOAN_LTV, LOAN_RATE, LOAN_YEARS);
+  return loanPaymentFor(price, LOAN_LTV, LOAN_RATE, LOAN_YEARS);
+}
+
+export function loanPrincipal(
+  purchasePrice: number,
+  ltv: number = LOAN_LTV,
+): number {
+  if (!Number.isFinite(purchasePrice) || purchasePrice <= 0) return 0;
+  const share = Math.min(1, Math.max(0, ltv));
+  return Math.round(purchasePrice * share);
+}
+
+export function loanPaymentFor(
+  purchasePrice: number,
+  ltv: number = LOAN_LTV,
+  annualRate: number = LOAN_RATE,
+  years: number = LOAN_YEARS,
+): number {
+  return annuityPayment(loanPrincipal(purchasePrice, ltv), annualRate, years);
+}
+
+export function downPayment(
+  purchasePrice: number,
+  financed: number,
+): number {
+  return Math.max(0, Math.round(purchasePrice) - Math.round(financed));
+}
+
+/** Own cash to close: down payment + closing costs + rehab. */
+export function cashNeeded(input: {
+  purchasePrice: number;
+  financed: number;
+  purchaseCosts: number;
+  rehabCosts: number;
+}): number {
+  return (
+    downPayment(input.purchasePrice, input.financed) +
+    Math.max(0, input.purchaseCosts) +
+    Math.max(0, input.rehabCosts)
+  );
+}
+
+/** NOI / property value (before debt service). */
+export function capRate(
+  noiAnnual: number,
+  propertyValue: number,
+): number | null {
+  if (!propertyValue || !Number.isFinite(propertyValue)) return null;
+  return noiAnnual / propertyValue;
+}
+
+/** Annual cash flow / cash invested. */
+export function cashOnCash(
+  annualCashFlow: number,
+  cashInvested: number,
+): number | null {
+  if (!cashInvested || !Number.isFinite(cashInvested)) return null;
+  return annualCashFlow / cashInvested;
 }
 
 export function cashflow(
