@@ -231,25 +231,25 @@ export function UserEmailSetup({
         </p>
       ) : null}
 
-      {me?.googleOAuthConfigured && me.googleLoginUrl ? (
-        <a
-          href={me.googleLoginUrl}
-          className={cn(
-            buttonVariants({ size: "lg" }),
-            "ff-gradient-btn h-12 w-full rounded-xl font-semibold hover:bg-transparent sm:w-auto sm:px-6",
-          )}
-        >
-          Jätka Google’iga →
-        </a>
-      ) : (
+      <a
+        href={me?.googleLoginUrl || "/api/oauth/google/start"}
+        className={cn(
+          buttonVariants({ size: "lg" }),
+          "ff-gradient-btn h-12 w-full rounded-xl font-semibold hover:bg-transparent sm:w-auto sm:px-6",
+        )}
+      >
+        Jätka Google’iga →
+      </a>
+      {!me?.googleOAuthConfigured ? (
         <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-          Google sisselogimine ootab saladusi{" "}
-          <code className="text-xs">GOOGLE_CLIENT_ID</code> ja{" "}
-          <code className="text-xs">GOOGLE_CLIENT_SECRET</code> (+{" "}
-          <code className="text-xs">SESSION_SECRET</code>). Seni saad e-posti
-          salvestada sellesse brauserisse.
+          Google OAuth saladused puuduvad veel (
+          <code className="text-xs">GOOGLE_CLIENT_ID</code>,{" "}
+          <code className="text-xs">GOOGLE_CLIENT_SECRET</code>,{" "}
+          <code className="text-xs">SESSION_SECRET</code>). Nupp viib veateateni,
+          kuni need on seatud — seniks saad e-posti salvestada allpool
+          brauserisse.
         </p>
-      )}
+      ) : null}
 
       <div className="border-t border-border pt-4">
         <p className="mb-3 text-sm font-medium">Või ainult selles brauseris</p>
