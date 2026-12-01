@@ -26,3 +26,4 @@ export * from "./acquisition-costs";
 export * from "./capital-gains";
 export * from "./catasto-check";
 
+export * from "./notify-match";

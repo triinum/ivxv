@@ -61,6 +61,8 @@ export function HomeSearch() {
   const [pasteText, setPasteText] = useState("");
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasteBusy, setPasteBusy] = useState(false);
+  const [saveAlertBusy, setSaveAlertBusy] = useState(false);
+  const [saveAlertMsg, setSaveAlertMsg] = useState<string | null>(null);
 
   const parsed = useMemo(() => parseWish(query), [query]);
   const chips = useMemo(() => wishSummary(parsed), [parsed]);
@@ -124,6 +126,35 @@ export function HomeSearch() {
   function applyFilters() {
     if (!wish) return;
     void fetchList({ ...wish, raw: query });
+  }
+
+  async function saveSearchForAlerts() {
+    setSaveAlertMsg(null);
+    setSaveAlertBusy(true);
+    try {
+      const res = await fetch("/api/me", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wishQuery: query,
+          notify: { enabled: true, minTier: "good", emailDigest: true },
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (res.status === 401) {
+        setSaveAlertMsg("Logi /postkast lehel sisse, siis saad otsingu teavitusteks salvestada.");
+        return;
+      }
+      if (!res.ok) {
+        setSaveAlertMsg(data.error || "Salvestamine ebaõnnestus.");
+        return;
+      }
+      setSaveAlertMsg("Salvestatud — ava /postkast ja luba telefoni teavitus.");
+    } catch {
+      setSaveAlertMsg("Salvestamine ebaõnnestus.");
+    } finally {
+      setSaveAlertBusy(false);
+    }
   }
 
   async function pasteListingText() {
@@ -294,6 +325,16 @@ export function HomeSearch() {
                 >
                   Kleebi kuulutuse tekst
                 </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="h-12 rounded-xl border-border bg-white px-5"
+                  disabled={saveAlertBusy || !query.trim()}
+                  onClick={() => void saveSearchForAlerts()}
+                >
+                  {saveAlertBusy ? "Salvestan…" : "Teavita mind hommikuti"}
+                </Button>
                 <Link
                   href="/otsi"
                   className={buttonVariants({
@@ -308,6 +349,14 @@ export function HomeSearch() {
               <p className="text-center text-xs text-muted-foreground sm:text-left">
                 OMI open data · Catasto lingid · plusvalenza 26% · mentori jutt
               </p>
+              {saveAlertMsg ? (
+                <p className="text-center text-xs text-violet-700 sm:text-left">
+                  {saveAlertMsg}{" "}
+                  <Link href="/postkast" className="underline underline-offset-2">
+                    Ava postkast
+                  </Link>
+                </p>
+              ) : null}
             </form>
 
             <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">

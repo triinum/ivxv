@@ -15,6 +15,7 @@ import {
 import type { EmailMessage, Listing } from "@flip-finder/shared";
 import { publicInboxUrl } from "@/lib/services";
 import { UserEmailSetup } from "@/components/user-email-setup";
+import { MorningAlertsSetup } from "@/components/morning-alerts-setup";
 
 type Config = {
   inboundEmail: string;
@@ -157,6 +158,8 @@ export function InboxView() {
       </header>
 
       <UserEmailSetup onEmailChange={setUserEmail} />
+
+      <MorningAlertsSetup />
 
       {banner ? (
         <p className="rounded-md bg-muted px-3 py-2 text-sm">{banner}</p>

@@ -1,0 +1,18 @@
+{
+  "name": "Flip Finder Italia",
+  "short_name": "Flip Finder",
+  "description": "Itaalia kinnisvara otsing, OMI ja hommikused teavitused",
+  "start_url": "/postkast",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "et",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

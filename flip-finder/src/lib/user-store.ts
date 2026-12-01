@@ -1,5 +1,22 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Wish } from "@flip-finder/shared";
+import type { NotifyMinTier } from "@flip-finder/shared";
+
+export type PushSubscriptionJSON = {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: { p256dh: string; auth: string };
+};
+
+export type NotifyPrefs = {
+  enabled: boolean;
+  /** Show / store morning digest in-app (and email address for future SMTP). */
+  emailDigest: boolean;
+  minTier: NotifyMinTier;
+  lastScanAt?: string;
+  pushSubscription?: PushSubscriptionJSON | null;
+};
 
 export type StoredUser = {
   sub: string;
@@ -8,6 +25,10 @@ export type StoredUser = {
   provider: "google" | "cursor";
   /** Idealista / Immobiliare alert address (defaults to login email). */
   alertEmail: string;
+  /** Free-text wish as typed by the user. */
+  wishQuery?: string;
+  savedWish?: Wish | null;
+  notify?: NotifyPrefs;
   updatedAt: string;
 };
 
@@ -17,6 +38,13 @@ const DATA_DIR =
 const USERS_FILE = path.join(DATA_DIR, "users.json");
 
 type Store = Record<string, StoredUser>;
+
+const DEFAULT_NOTIFY: NotifyPrefs = {
+  enabled: false,
+  emailDigest: true,
+  minTier: "good",
+  pushSubscription: null,
+};
 
 async function readStore(): Promise<Store> {
   try {
@@ -30,6 +58,14 @@ async function readStore(): Promise<Store> {
 async function writeStore(store: Store): Promise<void> {
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(USERS_FILE, JSON.stringify(store, null, 2), "utf8");
+}
+
+function normalizeNotify(prev?: NotifyPrefs | null): NotifyPrefs {
+  return {
+    ...DEFAULT_NOTIFY,
+    ...(prev ?? {}),
+    minTier: prev?.minTier ?? DEFAULT_NOTIFY.minTier,
+  };
 }
 
 export async function upsertUser(input: {
@@ -53,6 +89,9 @@ export async function upsertUser(input: {
     )
       .trim()
       .toLowerCase(),
+    wishQuery: prev?.wishQuery,
+    savedWish: prev?.savedWish ?? null,
+    notify: normalizeNotify(prev?.notify),
     updatedAt: new Date().toISOString(),
   };
   store[input.sub] = user;
@@ -63,6 +102,11 @@ export async function upsertUser(input: {
 export async function getUser(sub: string): Promise<StoredUser | null> {
   const store = await readStore();
   return store[sub] ?? null;
+}
+
+export async function listUsers(): Promise<StoredUser[]> {
+  const store = await readStore();
+  return Object.values(store);
 }
 
 export async function setAlertEmail(
@@ -78,3 +122,39 @@ export async function setAlertEmail(
   await writeStore(store);
   return prev;
 }
+
+export async function updateUserPrefs(
+  sub: string,
+  patch: {
+    alertEmail?: string;
+    wishQuery?: string;
+    savedWish?: Wish | null;
+    notify?: Partial<NotifyPrefs>;
+  },
+): Promise<StoredUser | null> {
+  const store = await readStore();
+  const prev = store[sub];
+  if (!prev) return null;
+  if (patch.alertEmail != null) {
+    prev.alertEmail = patch.alertEmail.trim().toLowerCase();
+  }
+  if (patch.wishQuery !== undefined) prev.wishQuery = patch.wishQuery;
+  if (patch.savedWish !== undefined) prev.savedWish = patch.savedWish;
+  if (patch.notify) {
+    const cleaned = Object.fromEntries(
+      Object.entries(patch.notify).filter(([, v]) => v !== undefined),
+    ) as Partial<NotifyPrefs>;
+    prev.notify = normalizeNotify({
+      ...normalizeNotify(prev.notify),
+      ...cleaned,
+    });
+  } else if (!prev.notify) {
+    prev.notify = normalizeNotify(null);
+  }
+  prev.updatedAt = new Date().toISOString();
+  store[sub] = prev;
+  await writeStore(store);
+  return prev;
+}
+
+export { DEFAULT_NOTIFY };

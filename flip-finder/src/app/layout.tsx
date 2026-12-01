@@ -17,6 +17,17 @@ export const metadata: Metadata = {
   title: "Flip Finder — Italia | OMI, Catasto, Idealista",
   description:
     "Itaalia kinnisvara: Idealista.it / Immobiliare, OMI hinnad, Catasto, sulgemiskulud, plusvalenza ja mentori analüüs eesti keeles.",
+  manifest: "/manifest.webmanifest",
+  themeColor: "#4f46e5",
+  appleWebApp: {
+    capable: true,
+    title: "Flip Finder",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
