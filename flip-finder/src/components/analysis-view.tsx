@@ -344,9 +344,13 @@ export function AnalysisView({
     arvValue != null && listing.area > 0
       ? Math.round(arvValue / listing.area)
       : null;
-  const quickAnswer = `Flip Finderi hinnangul on ${listing.address} (${formatRooms(listing.rooms)}, ${formatArea(listing.area)}) kuulutushind ${formatEuro(listing.price)} (${listingPerM2.toLocaleString("et-EE")} €/m²). Ostupakkumine 90% on ${formatEuro(offer)}. OMI müügivahemik selles piirkonnas annab umbes ${formatEuro(omiValueLow)}–${formatEuro(omiValueHigh)}; ARV pärast reno on ${formatEuro(arvValue ?? 0)} (${arvPerM2?.toLocaleString("et-EE") ?? "—"} €/m²). Cash needed ~${formatEuro(cashIn)}, rahavoog ${formatEuro(flow, true)}/kuu, neto ${net != null ? formatPct(net) : "—"}. ${memo.summary}`;
+  const estimatedReturn = net;
+  const estimatedReturnAnnual =
+    rent * 12 * (1 - YIELD_RESERVE);
+  const quickAnswer = `Estimated return (neto tootlus) on ${estimatedReturn != null ? formatPct(estimatedReturn) : "—"}${coc != null ? ` · CoC ${formatPct(coc)}` : ""} · rahavoog ${formatEuro(flow, true)}/kuu. ${listing.address} (${formatRooms(listing.rooms)}, ${formatArea(listing.area)}) kuulub ${formatEuro(listing.price)} (${listingPerM2.toLocaleString("et-EE")} €/m²); pakkumine 90% = ${formatEuro(offer)}. Cash needed ~${formatEuro(cashIn)}; ARV pärast reno ${formatEuro(arvValue ?? 0)}. ${memo.summary}`;
 
   const navItems = [
+    { href: "#return", label: "Return" },
     { href: "#hinnang", label: "Hinnang" },
     { href: "#insights", label: "Insights" },
     { href: "#mentor", label: "Mentor" },
@@ -382,10 +386,78 @@ export function AnalysisView({
         </div>
       </nav>
 
+      <section
+        id="return"
+        className="ff-panel space-y-4 border-[color-mix(in_srgb,var(--go)_28%,white)] bg-[color-mix(in_srgb,var(--go)_7%,white)] p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--go)]">
+              Estimated return · hinnanguline tootlus
+            </p>
+            <p
+              className={`font-display text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${
+                (estimatedReturn ?? 0) >= 0.06
+                  ? "text-[var(--go)]"
+                  : (estimatedReturn ?? 0) > 0
+                    ? "text-foreground"
+                    : "text-destructive"
+              }`}
+            >
+              {estimatedReturn != null ? formatPct(estimatedReturn) : "—"}
+            </p>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Neto tootlus pärast sulgemiskulusid
+              {closingRatio != null || closing.totalPct
+                ? ` (${formatPct(effectiveClosingRatio)})`
+                : ""}
+              . Aastane neto üür ~{formatEuro(estimatedReturnAnnual)} · CoC{" "}
+              {coc != null ? formatPct(coc) : "—"} · cash flow{" "}
+              <span className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
+                {formatEuro(flow, true)}/kuu
+              </span>
+              .
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
+            >
+              {memo.verdict} · {memo.score}/100
+            </span>
+            {listing.needsRenovation ? (
+              <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                Da ristrutturare
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="ff-stat-tile bg-white/80">
+            <dt>CoC</dt>
+            <dd>{coc != null ? formatPct(coc) : "—"}</dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cash flow</dt>
+            <dd className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
+              {formatEuro(flow, true)}
+            </dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cap rate</dt>
+            <dd>{cap != null ? formatPct(cap) : "—"}</dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cash needed</dt>
+            <dd>{formatEuro(cashIn)}</dd>
+          </div>
+        </dl>
+      </section>
+
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6" id="hinnang">
           <header className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--go)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Tehinguaruanne · {omi.band.region}
               {liveMeta.zone ? ` · ${liveMeta.zone}` : ""}
             </p>
@@ -417,19 +489,9 @@ export function AnalysisView({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <span
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
-              >
-                {memo.verdict} · {memo.score}/100
-              </span>
               <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                 OMI {omi.band.source === "zornade" ? "live" : "open data"}
               </span>
-              {listing.needsRenovation ? (
-                <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
-                  Da ristrutturare
-                </span>
-              ) : null}
             </div>
 
             <dl className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -488,15 +550,36 @@ export function AnalysisView({
 
         <aside className="ff-panel space-y-4 p-4 lg:sticky lg:top-16 lg:self-start sm:p-5">
           <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Hinnanguline väärtus pärast reno
+            Estimated return
           </p>
-          <p className="font-display text-4xl font-bold tracking-tight tabular-nums">
-            {formatEuro(arvValue ?? 0)}
+          <p
+            className={`font-display text-4xl font-bold tracking-tight tabular-nums ${
+              (estimatedReturn ?? 0) >= 0.06
+                ? "text-[var(--go)]"
+                : (estimatedReturn ?? 0) > 0
+                  ? "text-foreground"
+                  : "text-destructive"
+            }`}
+          >
+            {estimatedReturn != null ? formatPct(estimatedReturn) : "—"}
           </p>
           <p className="text-sm text-muted-foreground">
-            {arvPerM2 != null ? `${arvPerM2.toLocaleString("et-EE")} €/m²` : "—"} ·{" "}
-            {formatArea(listing.area)}
+            Neto · CoC {coc != null ? formatPct(coc) : "—"} ·{" "}
+            {formatEuro(flow, true)}/kuu
           </p>
+
+          <div className="border-t border-border pt-3">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              ARV pärast reno
+            </p>
+            <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
+              {formatEuro(arvValue ?? 0)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {arvPerM2 != null ? `${arvPerM2.toLocaleString("et-EE")} €/m²` : "—"} ·{" "}
+              {formatArea(listing.area)}
+            </p>
+          </div>
 
           <div>
             <div className="flex justify-between text-xs text-muted-foreground">
@@ -518,23 +601,9 @@ export function AnalysisView({
               <dd className="font-semibold tabular-nums">{formatEuro(cashIn)}</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Cash flow</dt>
-              <dd
-                className={`font-semibold tabular-nums ${flow >= 0 ? "text-[var(--go)]" : "text-destructive"}`}
-              >
-                {formatEuro(flow, true)}/kuu
-              </dd>
-            </div>
-            <div>
               <dt className="text-xs text-muted-foreground">Cap rate</dt>
               <dd className="font-semibold tabular-nums">
                 {cap != null ? formatPct(cap) : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">CoC</dt>
-              <dd className="font-semibold tabular-nums">
-                {coc != null ? formatPct(coc) : "—"}
               </dd>
             </div>
           </dl>
