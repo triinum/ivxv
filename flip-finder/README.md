@@ -31,15 +31,18 @@ docker compose up --build
 
 Ava [http://127.0.0.1:43123](http://127.0.0.1:43123) ja [postkast](http://127.0.0.1:43123/postkast).
 
-## E-post — kasutaja registreerib ise
+## E-post — päris sisselogimine
 
-1. Ava `/postkast` → **Pane oma e-post** (parooli pole; salvestub brauseris)
-2. Idealista.it / Immobiliare → alert → kleebi see sama aadress
-3. Too kuulutused sisse: **Kleebi kuulutuse tekst** (alati) või **Sünkroni postkast**
-4. Automaatseks IMAP sünkrooniks (valikuline, admin):
-   - `INBOUND_EMAIL` / `EAGENT_IMAP_USER` — sama postkast
-   - `EAGENT_IMAP_HOST=imap.gmail.com`
-   - `EAGENT_IMAP_PASSWORD` — Gmail **app password**
+1. Sea secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`
+   - Google Cloud OAuth client, redirect:
+     `{WEB_APP_URL}/api/oauth/google/callback`
+2. Ava `/postkast` → **Jätka Google’iga**
+3. Idealista.it / Immobiliare alert → sinu (või salvestatud) e-post
+4. Too kuulutused: **Kleebi tekst** või **Sünkroni postkast** (IMAP valikuline)
+5. Cursoriga avaldatud private/team äpis tuvastatakse kasutaja ka Cursori
+   identity kaudu (simuleeritud lokaalselt)
+
+Ilma Google’ita saab e-posti ajutiselt salvestada brauserisse.
 
 Portaalidest ei otsita. Kuulutuse HTML-i ei kraabita — ainult saabunud kirjad / kleebitud tekst.
 

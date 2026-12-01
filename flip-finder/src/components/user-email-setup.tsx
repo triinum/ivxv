@@ -1,121 +1,210 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "cn";
 import {
   clearUserPrefs,
   isValidEmail,
   loadUserPrefs,
   saveUserPrefs,
-  type FlipUserPrefs,
 } from "@/lib/user-prefs";
+
+type MeUser = {
+  sub: string;
+  email: string;
+  name: string;
+  provider: "google" | "cursor";
+  alertEmail: string;
+  simulated?: boolean;
+};
+
+type MeResponse = {
+  authenticated: boolean;
+  user: MeUser | null;
+  googleOAuthConfigured: boolean;
+  googleLoginUrl: string | null;
+};
 
 export function UserEmailSetup({
   onEmailChange,
 }: {
   onEmailChange?: (email: string | null) => void;
 }) {
-  const [prefs, setPrefs] = useState<FlipUserPrefs | null>(null);
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const [me, setMe] = useState<MeResponse | null>(null);
+  const [alertEmail, setAlertEmail] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestName, setGuestName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const refreshMe = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/me", { cache: "no-store" });
+      const data = (await res.json()) as MeResponse;
+      setMe(data);
+      if (data.user) {
+        setAlertEmail(data.user.alertEmail || data.user.email);
+        onEmailChange?.(data.user.alertEmail || data.user.email);
+        clearUserPrefs();
+      } else {
+        const local = loadUserPrefs();
+        if (local) {
+          setGuestEmail(local.email);
+          setGuestName(local.name ?? "");
+          onEmailChange?.(local.email);
+        } else {
+          onEmailChange?.(null);
+        }
+      }
+    } catch {
+      setMe(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [onEmailChange]);
 
   useEffect(() => {
-    const loaded = loadUserPrefs();
-    setPrefs(loaded);
-    if (loaded) {
-      setEmail(loaded.email);
-      setName(loaded.name ?? "");
-      onEmailChange?.(loaded.email);
-    } else {
-      setEditing(true);
-      onEmailChange?.(null);
+    void refreshMe();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("login") === "ok") {
+      setBanner("Oled sisse logitud. Idealista alert võib minna sinu Gmailile.");
+    } else if (params.get("login") === "error") {
+      setBanner(params.get("reason") || "Sisselogimine ebaõnnestus.");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
-  }, []);
+  }, [refreshMe]);
 
-  function register(e?: React.FormEvent) {
-    e?.preventDefault();
-    setError(null);
-    if (!isValidEmail(email)) {
-      setError("Sisesta korrektne e-posti aadress (nt sina@gmail.com).");
-      return;
-    }
-    const saved = saveUserPrefs({ email, name });
-    setPrefs(saved);
-    setEditing(false);
-    onEmailChange?.(saved.email);
-  }
-
-  async function copyEmail() {
-    const value = prefs?.email;
-    if (!value) return;
+  async function copyEmail(value: string) {
     await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
 
-  function logout() {
-    clearUserPrefs();
-    setPrefs(null);
-    setEmail("");
-    setName("");
-    setEditing(true);
-    onEmailChange?.(null);
+  async function saveAlert(e?: React.FormEvent) {
+    e?.preventDefault();
+    setError(null);
+    if (!isValidEmail(alertEmail)) {
+      setError("Sisesta korrektne e-posti aadress.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/me", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alertEmail }),
+      });
+      const data = (await res.json()) as { error?: string; user?: MeUser };
+      if (!res.ok) {
+        setError(data.error || "Salvestamine ebaõnnestus.");
+        return;
+      }
+      if (data.user) {
+        setAlertEmail(data.user.alertEmail);
+        onEmailChange?.(data.user.alertEmail);
+        setBanner("Alerti aadress salvestatud.");
+        await refreshMe();
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
-  if (prefs && !editing) {
+  function saveGuest(e?: React.FormEvent) {
+    e?.preventDefault();
+    setError(null);
+    if (!isValidEmail(guestEmail)) {
+      setError("Sisesta korrektne e-posti aadress (nt sina@gmail.com).");
+      return;
+    }
+    const saved = saveUserPrefs({ email: guestEmail, name: guestName });
+    onEmailChange?.(saved.email);
+    setBanner(
+      "Salvestatud selles brauseris. Päris sisselogimiseks kasuta Google’i.",
+    );
+  }
+
+  if (loading) {
+    return (
+      <section className="ff-panel p-5 text-sm text-muted-foreground sm:p-6">
+        Kontrollin sisselogimist…
+      </section>
+    );
+  }
+
+  const user = me?.user;
+
+  if (user) {
     return (
       <section className="ff-panel space-y-4 p-5 sm:p-6">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Sinu konto
+            Sisse logitud
           </p>
           <h2 className="font-display text-xl font-semibold tracking-tight">
-            {prefs.name ? `Tere, ${prefs.name}` : "Oled salvestatud"}
+            {user.name || user.email}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Idealista.it / Immobiliare alert peab minema sellele aadressile —
-            Flip Finder ootab sealt Itaalia kuulutusi.
+            {user.provider === "google" ? "Google" : "Cursor"} · {user.email}
+            {user.simulated ? " (lokaalne simuleeritud kasutaja)" : ""}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <code className="rounded-xl bg-violet-50 px-3 py-2 text-sm font-medium text-violet-900">
-            {prefs.email}
-          </code>
-          <Button type="button" size="sm" onClick={() => void copyEmail()}>
-            {copied ? "Kopeeritud" : "Kopeeri Idealista alerti"}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setEditing(true)}
-          >
-            Muuda
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={logout}>
-            Eemalda
-          </Button>
-        </div>
+        {banner ? (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+            {banner}
+          </p>
+        ) : null}
+
+        <form onSubmit={saveAlert} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="alert-email">Idealista / Immobiliare alerti e-post</Label>
+            <Input
+              id="alert-email"
+              type="email"
+              value={alertEmail}
+              onChange={(e) => setAlertEmail(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Tavaliselt sama mis login — sinna saadad Itaalia kuulutuste
+              teavitused.
+            </p>
+          </div>
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? "Salvestan…" : "Salvesta alerti aadress"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void copyEmail(alertEmail)}
+            >
+              {copied ? "Kopeeritud" : "Kopeeri Idealista alerti"}
+            </Button>
+            <a
+              href="/api/auth/logout"
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+            >
+              Logi välja
+            </a>
+          </div>
+        </form>
 
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
           <li>
-            Idealista.it → Saved search / alert → kleebi{" "}
-            <strong className="text-foreground">{prefs.email}</strong>
+            Idealista.it → alert → kleebi{" "}
+            <strong className="text-foreground">{alertEmail}</strong>
           </li>
-          <li>Sama Immobiliare.it alertide jaoks, kui kasutad seda portaali</li>
-          <li>
-            Kui kiri jõuab Gmaili, kas{" "}
-            <strong className="text-foreground">Sünkroni postkast</strong>{" "}
-            (kui IMAP on seadistatud) või{" "}
-            <strong className="text-foreground">Kleebi kuulutuse tekst</strong>
-          </li>
+          <li>Sama aadress Immobiliare.it alertidele</li>
+          <li>Too kuulutused sisse sünkrooni või kleepimisega allpool</li>
         </ol>
       </section>
     );
@@ -125,48 +214,72 @@ export function UserEmailSetup({
     <section className="ff-panel space-y-4 p-5 sm:p-6">
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Registreeri
+          Sisselogimine
         </p>
         <h2 className="font-display text-xl font-semibold tracking-tight">
-          Pane oma e-post
+          Logi sisse oma e-postiga
         </h2>
         <p className="text-sm text-muted-foreground">
-          Parooli pole vaja. Salvestame aadressi selles brauseris — selle peale
-          sead Idealista.it teavitused.
+          Google’iga sisselogimine salvestab sinu kontot serveris — alerti
+          aadress liigub kaasa üle seadmete.
         </p>
       </div>
 
-      <form onSubmit={register} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="ff-name">Nimi (valikuline)</Label>
-          <Input
-            id="ff-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Triinu"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ff-email">E-post</Label>
-          <Input
-            id="ff-email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="sina@gmail.com"
-            required
-          />
-        </div>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <Button
-          type="submit"
-          size="lg"
-          className="ff-gradient-btn h-11 rounded-xl px-5 font-semibold hover:bg-transparent"
+      {banner ? (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {banner}
+        </p>
+      ) : null}
+
+      {me?.googleOAuthConfigured && me.googleLoginUrl ? (
+        <a
+          href={me.googleLoginUrl}
+          className={cn(
+            buttonVariants({ size: "lg" }),
+            "ff-gradient-btn h-12 w-full rounded-xl font-semibold hover:bg-transparent sm:w-auto sm:px-6",
+          )}
         >
-          Salvesta ja jätka →
-        </Button>
-      </form>
+          Jätka Google’iga →
+        </a>
+      ) : (
+        <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+          Google sisselogimine ootab saladusi{" "}
+          <code className="text-xs">GOOGLE_CLIENT_ID</code> ja{" "}
+          <code className="text-xs">GOOGLE_CLIENT_SECRET</code> (+{" "}
+          <code className="text-xs">SESSION_SECRET</code>). Seni saad e-posti
+          salvestada sellesse brauserisse.
+        </p>
+      )}
+
+      <div className="border-t border-border pt-4">
+        <p className="mb-3 text-sm font-medium">Või ainult selles brauseris</p>
+        <form onSubmit={saveGuest} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="ff-name">Nimi (valikuline)</Label>
+            <Input
+              id="ff-name"
+              value={guestName}
+              onChange={(e) => setGuestName(e.target.value)}
+              placeholder="Triinu"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="ff-email">E-post</Label>
+            <Input
+              id="ff-email"
+              type="email"
+              value={guestEmail}
+              onChange={(e) => setGuestEmail(e.target.value)}
+              placeholder="sina@gmail.com"
+              required
+            />
+          </div>
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <Button type="submit" variant="outline" size="sm">
+            Salvesta brauserisse
+          </Button>
+        </form>
+      </div>
     </section>
   );
 }

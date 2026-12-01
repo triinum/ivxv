@@ -1,15 +1,50 @@
 import { NextResponse } from "next/server";
+import { finishGoogleOAuth, webAppUrl } from "@/lib/google-oauth";
+import { sessionCookieHeader, signSession } from "@/lib/session";
+import { upsertUser } from "@/lib/user-store";
 
-/** No token exchange — web app never receives or forwards Gmail tokens. */
-export async function GET() {
-  const base = (
-    process.env.WEB_APP_URL ||
-    process.env.NEXT_PUBLIC_WEB_APP_URL ||
-    "http://127.0.0.1:43123"
-  ).replace(/\/$/, "");
-  return NextResponse.redirect(
-    `${base}/postkast?gmail=error&reason=${encodeURIComponent(
-      "Gmaili ühendus pole vajalik. Suuna alertid postkasti aadressile.",
-    )}`,
-  );
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const base = webAppUrl();
+  const url = new URL(request.url);
+  const err = url.searchParams.get("error");
+  if (err) {
+    return NextResponse.redirect(
+      `${base}/postkast?login=error&reason=${encodeURIComponent(err)}`,
+    );
+  }
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !state) {
+    return NextResponse.redirect(
+      `${base}/postkast?login=error&reason=${encodeURIComponent(
+        "OAuth kood või state puudub.",
+      )}`,
+    );
+  }
+  try {
+    const profile = await finishGoogleOAuth(code, state);
+    await upsertUser({
+      sub: profile.sub,
+      email: profile.email,
+      name: profile.name,
+      provider: "google",
+    });
+    const token = signSession({
+      sub: profile.sub,
+      email: profile.email,
+      name: profile.name,
+      provider: "google",
+    });
+    const res = NextResponse.redirect(`${base}/postkast?login=ok`);
+    res.headers.append("set-cookie", sessionCookieHeader(token));
+    return res;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Sisselogimine ebaõnnestus.";
+    return NextResponse.redirect(
+      `${base}/postkast?login=error&reason=${encodeURIComponent(msg)}`,
+    );
+  }
 }
