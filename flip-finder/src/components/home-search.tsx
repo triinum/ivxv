@@ -158,50 +158,65 @@ export function HomeSearch() {
 
   return (
     <div className="min-h-full">
-      {/* Full-bleed hero — DealMachine-style product search */}
-      <section className="relative isolate min-h-[100svh] overflow-hidden">
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-20 bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "url(https://images.unsplash.com/photo-1523906834658-6e24ef2386f9?auto=format&fit=crop&w=2400&q=80)",
-          }}
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b1220]/75 via-[#0b1220]/55 to-[#f4f6f9]"
-        />
-
-        <div className="ff-shell flex min-h-[100svh] flex-col pb-16 pt-8 sm:pt-10">
-          <nav className="ff-fade-in flex items-center justify-between gap-4 text-white">
-            <p className="font-display text-lg font-semibold tracking-tight sm:text-xl">
-              Flip Finder
-            </p>
-            <Link
-              href="/postkast"
-              className="text-sm text-white/80 underline-offset-4 transition hover:text-white hover:underline"
-            >
-              Postkast
-            </Link>
+      <section className="relative isolate overflow-hidden">
+        <div className="ff-shell flex flex-col pb-14 pt-6 sm:pt-8">
+          <nav className="ff-fade-in flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden
+                className="flex size-9 items-center justify-center rounded-xl ff-gradient-btn text-sm font-bold shadow-lg shadow-violet-500/25"
+              >
+                FF
+              </span>
+              <p className="font-display text-lg font-bold tracking-tight sm:text-xl">
+                Flip Finder
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-sm">
+              <Link
+                href="/postkast"
+                className="text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
+              >
+                Postkast
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="hidden rounded-full border-border bg-white sm:inline-flex"
+                onClick={() => {
+                  setPasteError(null);
+                  setPasteOpen(true);
+                }}
+              >
+                Kleebi kuulutus
+              </Button>
+            </div>
           </nav>
 
-          <div className="ff-rise mx-auto mt-16 flex w-full max-w-2xl flex-1 flex-col justify-center gap-8 sm:mt-20">
-            <header className="space-y-4 text-center text-white">
-              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/70">
-                Italia
-              </p>
-              <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
-                Flip Finder
+          <div className="ff-rise mx-auto mt-14 flex w-full max-w-3xl flex-col items-center gap-8 text-center sm:mt-20">
+            <header className="space-y-5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="ff-badge-pill ff-gradient-btn text-white shadow-md shadow-violet-500/20">
+                  Itaalia kinnisvara mentor
+                </span>
+                <span className="ff-badge-pill border border-blue-200 bg-blue-50 text-blue-700">
+                  OMI · Catasto · Idealista
+                </span>
+              </div>
+              <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl md:text-[3.4rem]">
+                Ära osta maja{" "}
+                <span className="ff-gradient-text">enne kui numbrid klapivad</span>
               </h1>
-              <p className="mx-auto max-w-lg text-base leading-7 text-white/85 sm:text-lg">
-                Kirjelda tehingut lihtsas keeles — või kleebi Idealista
-                kuulutus ja saa kohe go/no-go analüüs.
+              <p className="mx-auto max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
+                Kirjelda tehingut lihtsas keeles või kleebi Idealista kuulutus —
+                saad OMI võrdluse, neto, Itaalia ohumärgid ja plusvalenza
+                hinnangu mentori keeles.
               </p>
             </header>
 
             <form
-              className="ff-panel space-y-4 p-4 sm:p-5"
+              className="ff-panel w-full space-y-4 p-4 text-left sm:p-6"
               onSubmit={(e) => {
                 e.preventDefault();
                 submit();
@@ -225,7 +240,7 @@ export function HomeSearch() {
                     {chips.map((chip) => (
                       <li
                         key={chip}
-                        className="rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
+                        className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700"
                       >
                         {chip}
                       </li>
@@ -244,7 +259,7 @@ export function HomeSearch() {
                   <button
                     key={ex}
                     type="button"
-                    className="max-w-full truncate rounded-md border border-border bg-white px-2.5 py-1.5 text-left text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+                    className="max-w-full truncate rounded-full border border-border bg-white px-3 py-1.5 text-left text-xs text-muted-foreground transition hover:border-violet-300 hover:text-foreground"
                     onClick={() => submit(ex)}
                   >
                     {ex}
@@ -252,20 +267,20 @@ export function HomeSearch() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1 sm:justify-start">
                 <Button
                   type="submit"
                   size="lg"
-                  className="h-11 px-5 text-sm font-semibold"
+                  className="ff-gradient-btn h-12 rounded-xl px-6 text-sm font-semibold shadow-lg shadow-violet-500/25 hover:bg-transparent"
                   disabled={loading || !query.trim()}
                 >
-                  {loading ? "Otsin…" : "Otsi kuulutusi"}
+                  {loading ? "Otsin…" : "Analüüsi kuulutusi →"}
                 </Button>
                 <Button
                   type="button"
                   size="lg"
                   variant="outline"
-                  className="h-11 border-border bg-white px-5"
+                  className="h-12 rounded-xl border-border bg-white px-5"
                   onClick={() => {
                     setPasteError(null);
                     setPasteOpen(true);
@@ -274,7 +289,50 @@ export function HomeSearch() {
                   Kleebi kuulutuse tekst
                 </Button>
               </div>
+              <p className="text-center text-xs text-muted-foreground sm:text-left">
+                OMI open data · Catasto lingid · plusvalenza 26% · mentori jutt
+              </p>
             </form>
+
+            <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  title: "OMI hind",
+                  body: "Võrdleme kuulutust piirkonna ametliku vahemikuga.",
+                  tone: "from-blue-500 to-blue-600 shadow-blue-500/30",
+                },
+                {
+                  title: "Itaalia ohumärgid",
+                  body: "Pööning, GPL, APE, likviidsus — enne pakkumist laua peal.",
+                  tone: "from-violet-500 to-purple-600 shadow-violet-500/30",
+                },
+                {
+                  title: "Neto & flip",
+                  body: "Tootlus, rahavoog ja hea neto read otsingus üleval.",
+                  tone: "from-emerald-500 to-emerald-600 shadow-emerald-500/30",
+                },
+                {
+                  title: "Plusvalenza",
+                  body: "26% asendusmaks müügil — pärand / peamine elukoht / 5 a.",
+                  tone: "from-rose-500 to-pink-600 shadow-rose-500/30",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="ff-panel ff-panel-hover space-y-3 p-4 text-left"
+                >
+                  <div
+                    className={`flex size-11 items-center justify-center rounded-xl bg-gradient-to-br text-xs font-bold text-white shadow-lg ${card.tone}`}
+                  >
+                    {card.title.slice(0, 1)}
+                  </div>
+                  <p className="font-semibold tracking-tight">{card.title}</p>
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

@@ -298,7 +298,7 @@ export function AnalysisView({
 
       <section className="ff-panel space-y-3 p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-xl font-semibold">Go / no-go</h2>
+          <h2 className="font-display text-xl font-semibold">Tehingu skoor</h2>
           <span
             className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
           >

@@ -145,12 +145,12 @@ export function CapitalGainsTool({
           </p>
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-xl bg-muted/40 p-5">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/90 via-white to-blue-50/70 p-5 shadow-lg shadow-violet-500/10">
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <p className="text-xs font-semibold tracking-wide text-violet-700/80 uppercase">
               Hinnanguline asendusmaks (26%)
             </p>
-            <p className="font-display text-4xl font-semibold tracking-tight text-[var(--brand)]">
+            <p className="font-display text-4xl font-bold tracking-tight ff-gradient-text">
               {ready ? formatEuro(result.substituteTax) : "—"}
             </p>
             {!ready ? (

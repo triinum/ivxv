@@ -44,6 +44,7 @@
   --color-go-foreground: var(--go-foreground);
   --color-warn: var(--warn);
   --color-warn-foreground: var(--warn-foreground);
+  --color-brand: var(--brand);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -54,43 +55,44 @@
 }
 
 :root {
-  /* DealMachine-inspired: ink + electric blue on cool stone */
-  --background: #f4f6f9;
-  --foreground: #0b1220;
+  /* CasaValidator-inspired: slate canvas + blue→violet brand */
+  --background: #f8fafc;
+  --foreground: #0f1729;
   --card: #ffffff;
-  --card-foreground: #0b1220;
+  --card-foreground: #0f1729;
   --popover: #ffffff;
-  --popover-foreground: #0b1220;
-  --primary: #1a5cff;
+  --popover-foreground: #0f1729;
+  --primary: #895af6;
   --primary-foreground: #ffffff;
-  --secondary: #e8eefc;
-  --secondary-foreground: #0b1220;
-  --muted: #e9eef5;
-  --muted-foreground: #5b6577;
-  --accent: #dfe8ff;
-  --accent-foreground: #0b1220;
-  --destructive: #d92d20;
-  --border: #d7dee8;
-  --input: #d7dee8;
-  --ring: #1a5cff;
-  --go: #0f7b4a;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f1729;
+  --muted: #f1f5f9;
+  --muted-foreground: #65758b;
+  --accent: #ede9fe;
+  --accent-foreground: #0f1729;
+  --destructive: #ef4444;
+  --border: #e1e7ef;
+  --input: #e1e7ef;
+  --ring: #895af6;
+  --brand: #895af6;
+  --go: #16a249;
   --go-foreground: #ecfdf3;
-  --warn: #b54708;
-  --warn-foreground: #fffaeb;
-  --chart-1: #1a5cff;
-  --chart-2: #0f7b4a;
-  --chart-3: #5b6577;
-  --chart-4: #0b1220;
+  --warn: #f59e0b;
+  --warn-foreground: #fffbeb;
+  --chart-1: #2563eb;
+  --chart-2: #895af6;
+  --chart-3: #16a249;
+  --chart-4: #0f1729;
   --chart-5: #94a3b8;
   --radius: 0.75rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #0b1220;
-  --sidebar-primary: #1a5cff;
+  --sidebar-foreground: #0f1729;
+  --sidebar-primary: #895af6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8eefc;
-  --sidebar-accent-foreground: #0b1220;
-  --sidebar-border: #d7dee8;
-  --sidebar-ring: #1a5cff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f1729;
+  --sidebar-border: #e1e7ef;
+  --sidebar-ring: #895af6;
 }
 
 @layer base {
@@ -100,9 +102,10 @@
   body {
     @apply bg-background text-foreground antialiased;
     background-image:
-      radial-gradient(1200px 600px at 10% -10%, rgba(26, 92, 255, 0.12), transparent 55%),
-      radial-gradient(900px 500px at 90% 0%, rgba(15, 123, 74, 0.08), transparent 50%),
-      linear-gradient(180deg, #eef2f7 0%, #f4f6f9 40%, #f4f6f9 100%);
+      radial-gradient(900px 520px at 8% -8%, rgba(96, 165, 250, 0.22), transparent 55%),
+      radial-gradient(820px 480px at 92% 0%, rgba(167, 139, 250, 0.22), transparent 52%),
+      radial-gradient(700px 400px at 50% 100%, rgba(244, 114, 182, 0.08), transparent 45%),
+      linear-gradient(180deg, #ffffff 0%, #f8fafc 45%, #f8fafc 100%);
     background-attachment: fixed;
   }
   html {
@@ -122,17 +125,44 @@
     @apply mx-auto w-full max-w-5xl px-5;
   }
   .ff-panel {
-    @apply rounded-[1.1rem] border border-border/80 bg-white/90 backdrop-blur-sm;
-    box-shadow: 0 1px 0 rgba(11, 18, 32, 0.04);
+    @apply rounded-2xl border border-border bg-card;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 41, 0.04),
+      0 10px 28px rgba(15, 23, 41, 0.05);
+  }
+  .ff-panel-hover {
+    transition:
+      transform 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .ff-panel-hover:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 20px 40px rgba(60, 131, 246, 0.15),
+      0 10px 20px rgba(0, 0, 0, 0.08);
+  }
+  .ff-gradient-text {
+    background-image: linear-gradient(90deg, #2563eb 0%, #9333ea 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ff-gradient-btn {
+    background-image: linear-gradient(90deg, #2563eb 0%, #9333ea 100%);
+    color: #fff;
+    border: none;
+  }
+  .ff-gradient-btn:hover {
+    filter: brightness(1.05);
+  }
+  .ff-badge-pill {
+    @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold;
   }
   .ff-fade-in {
     animation: ff-fade-in 0.55s ease-out both;
   }
   .ff-rise {
     animation: ff-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .ff-hero-mask {
-    mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
   }
 }
 
