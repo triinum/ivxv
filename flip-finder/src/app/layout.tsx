@@ -14,9 +14,9 @@ const jakartaDisplay = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Flip Finder — Italia",
+  title: "Flip Finder — Italia | OMI, Catasto, Idealista",
   description:
-    "Flip Finder Itaalia turule: loeb Idealista ja Immobiliare teateid, filtreerib pakkumised ning arvutab flipi ja üüritootlust.",
+    "Itaalia kinnisvara: Idealista.it / Immobiliare, OMI hinnad, Catasto, sulgemiskulud, plusvalenza ja mentori analüüs eesti keeles.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

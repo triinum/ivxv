@@ -44,8 +44,8 @@ export function CatastoCheckTool({
           Catasto vs kuulutus
         </h2>
         <p className="text-sm text-muted-foreground">
-          CasaValidatori moodi pindala kontroll — kas Idealista m² klapib
-          ametliku / planimetria pinnaga.
+          Kas Idealista.it kuulutuse m² klapib Itaalia Catasto / planimetria
+          pinnaga.
         </p>
       </div>
 

@@ -204,20 +204,20 @@ export function HomeSearch() {
             <header className="space-y-5">
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <span className="ff-badge-pill ff-gradient-btn text-white shadow-md shadow-violet-500/20">
-                  Itaalia kinnisvara mentor
+                  Ainult Itaalia
                 </span>
                 <span className="ff-badge-pill border border-blue-200 bg-blue-50 text-blue-700">
-                  OMI · Catasto · Idealista
+                  OMI · Catasto · Idealista.it
                 </span>
               </div>
               <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl md:text-[3.4rem]">
-                Ära osta maja{" "}
+                Ära osta Itaalias maja{" "}
                 <span className="ff-gradient-text">enne kui numbrid klapivad</span>
               </h1>
               <p className="mx-auto max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                Kirjelda tehingut lihtsas keeles või kleebi Idealista kuulutus —
-                saad OMI võrdluse, neto, Itaalia ohumärgid ja plusvalenza
-                hinnangu mentori keeles.
+                Idealista.it / Immobiliare kuulutus või soov eesti keeles — OMI,
+                Catasto, sulgemiskulud, plusvalenza 26% ja Itaalia ohumärgid
+                mentori keeles.
               </p>
             </header>
 

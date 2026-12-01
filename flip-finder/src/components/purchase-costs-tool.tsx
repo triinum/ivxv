@@ -73,11 +73,11 @@ export function PurchaseCostsTool({
     <section className="ff-panel space-y-4 p-5 sm:p-6">
       <div className="space-y-1">
         <h2 className="font-display text-xl font-semibold">
-          Kõik sulgemiskulud (closing costs)
+          Kõik sulgemiskulud (Italia)
         </h2>
         <p className="text-sm text-muted-foreground">
-          Maksud, notar, maakler, laen, visura/voltura — kõik read eraldi, et
-          all-in hind ei tuleks üllatusena.
+          Imposta di registro, notar, maakler, mutuo, visura/voltura — Itaalia
+          compravendita kulud rida-realt, et all-in ei tuleks üllatusena.
         </p>
       </div>
 
