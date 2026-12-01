@@ -46,6 +46,7 @@ import type {
   OmiBand,
   RenoJob,
 } from "@flip-finder/shared";
+import { CapitalGainsTool } from "@/components/capital-gains-tool";
 
 function listingPortalLabel(url: string): string {
   if (/immobiliare\.it/i.test(url)) return "Immobiliare";
@@ -599,6 +600,14 @@ export function AnalysisView({
           <strong>{formatEuro(profit ?? 0, true)}</strong>
         </p>
       </section>
+
+      <Separator />
+
+      <CapitalGainsTool
+        defaultSalePrice={arvValue}
+        defaultPurchasePrice={offer}
+        defaultYears={3}
+      />
 
       <Separator />
 
