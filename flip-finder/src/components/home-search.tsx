@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ function listingPortalLabel(url: string): string {
 }
 
 export function HomeSearch() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -56,6 +58,7 @@ export function HomeSearch() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [pasteError, setPasteError] = useState<string | null>(null);
+  const [pasteBusy, setPasteBusy] = useState(false);
 
   const parsed = useMemo(() => parseWish(query), [query]);
   const chips = useMemo(() => wishSummary(parsed), [parsed]);
@@ -109,21 +112,34 @@ export function HomeSearch() {
     void fetchList({ ...wish, raw: query });
   }
 
-  async function pasteLetter() {
+  async function pasteListingText() {
     setPasteError(null);
-    const res = await fetch(publicInboxUrl("/paste"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: pasteText }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setPasteError(data.error ?? "Kirja ei õnnestunud lisada.");
-      return;
+    setPasteBusy(true);
+    try {
+      const res = await fetch(publicInboxUrl("/paste"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: pasteText }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        listing?: Listing;
+      };
+      if (!res.ok || !data.listing) {
+        setPasteError(data.error ?? "Kuulutust ei õnnestunud lugeda.");
+        return;
+      }
+      setPasteOpen(false);
+      setPasteText("");
+      const rent = wish?.rentPerM2 ?? 0;
+      router.push(
+        `/objekt/${encodeURIComponent(data.listing.id)}?rent=${encodeURIComponent(String(rent))}`,
+      );
+    } catch {
+      setPasteError("Kuulutust ei õnnestunud lisada.");
+    } finally {
+      setPasteBusy(false);
     }
-    setPasteOpen(false);
-    setPasteText("");
-    if (submitted && wish) void fetchList(wish);
   }
 
   return (
@@ -136,21 +152,30 @@ export function HomeSearch() {
           Flip Finder
         </h1>
         <p className="max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-          Kirjuta vabalt, mida otsid — asukoht, eelarve, renoveerimine.
-          Flip Finder filtreerib postkasti suunatud Idealista / Immobiliare
-          alertid.
+          Kirjuta, mida otsid — või kleebi Idealista / Immobiliare kuulutuse
+          tekst ja saa kohe analüüs.
         </p>
         <p className="text-xs text-muted-foreground">
           Eelvaade kasutab näidiskirju (Abruzzo, Milano, Sicilia jt).
         </p>
-        <p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+          <button
+            type="button"
+            className="text-sm underline underline-offset-4"
+            onClick={() => {
+              setPasteError(null);
+              setPasteOpen(true);
+            }}
+          >
+            Kleebi kuulutuse tekst
+          </button>
           <Link
             href="/postkast"
             className="text-sm underline underline-offset-4"
           >
             Suuna alertid postkasti
           </Link>
-        </p>
+        </div>
       </header>
 
       <form
@@ -201,9 +226,22 @@ export function HomeSearch() {
             </button>
           ))}
         </div>
-        <Button type="submit" size="lg" disabled={loading || !query.trim()}>
-          Otsi kuulutusi
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="lg" disabled={loading || !query.trim()}>
+            Otsi kuulutusi
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            onClick={() => {
+              setPasteError(null);
+              setPasteOpen(true);
+            }}
+          >
+            Kleebi kuulutuse tekst
+          </Button>
+        </div>
       </form>
 
       {submitted ? (
@@ -389,10 +427,13 @@ export function HomeSearch() {
 
           <button
             type="button"
-            className="text-[11px] text-muted-foreground/70 underline-offset-4 hover:underline"
-            onClick={() => setPasteOpen(true)}
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            onClick={() => {
+              setPasteError(null);
+              setPasteOpen(true);
+            }}
           >
-            Kleebi kiri
+            Kleebi kuulutuse tekst
           </button>
         </section>
       ) : null}
@@ -400,23 +441,38 @@ export function HomeSearch() {
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Kleebi kiri</DialogTitle>
+            <DialogTitle>Kleebi kuulutuse tekst</DialogTitle>
             <DialogDescription>
-              Kleebi kuulutuse tekst ja kindlasti ka Idealista / Immobiliare URL
-              (brauseri aadressiribalt).
+              Kopeeri Idealista / Immobiliare kuulutusest tekst ja URL — ilma
+              e-posti suunamiseta.
             </DialogDescription>
           </DialogHeader>
+          <ol className="list-decimal space-y-1 pl-4 text-sm text-muted-foreground">
+            <li>Ava kuulutus brauseris.</li>
+            <li>
+              Kopeeri hind, aadress, pind (m²), tubade arv ja vajadusel „da
+              ristrutturare“.
+            </li>
+            <li>Lisa lõppu kuulutuse URL aadressiribalt.</li>
+            <li>Kleebi kõik siia ja vajuta „Analüüsi“.</li>
+          </ol>
           <Textarea
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            rows={8}
+            rows={10}
             placeholder={
-              "Prezzo: 48 000 €\nIndirizzo: Via Roma 14, Sulmona, Abruzzo\nSuperficie: 85 m²\nLocali: 3\nStato: da ristrutturare\nhttps://www.idealista.it/immobile/4400101/"
+              "500 €/month\nVia Fontanella, 26, Avegno\n2 rooms · 100 m²\nda ristrutturare\nhttps://www.idealista.it/immobile/4400101/"
             }
           />
-          {pasteError ? <p className="text-sm text-destructive">{pasteError}</p> : null}
-          <Button type="button" onClick={() => void pasteLetter()}>
-            Lisa postkasti
+          {pasteError ? (
+            <p className="text-sm text-destructive">{pasteError}</p>
+          ) : null}
+          <Button
+            type="button"
+            disabled={pasteBusy || !pasteText.trim()}
+            onClick={() => void pasteListingText()}
+          >
+            {pasteBusy ? "Loen…" : "Analüüsi"}
           </Button>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { EmailMessage } from "@flip-finder/shared";
+import type { EmailMessage, Listing } from "@flip-finder/shared";
 import { publicInboxUrl } from "@/lib/services";
 
 type Config = {
@@ -23,6 +24,7 @@ type Config = {
 };
 
 export function InboxView() {
+  const router = useRouter();
   const [messages, setMessages] = useState<EmailMessage[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,6 +35,7 @@ export function InboxView() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [pasteError, setPasteError] = useState<string | null>(null);
+  const [pasteBusy, setPasteBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -87,21 +90,34 @@ export function InboxView() {
     }
   }
 
-  async function pasteLetter() {
+  async function pasteListingText() {
     setPasteError(null);
-    const res = await fetch(publicInboxUrl("/paste"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: pasteText }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setPasteError(data.error ?? "Kirja ei õnnestunud lisada.");
-      return;
+    setPasteBusy(true);
+    try {
+      const res = await fetch(publicInboxUrl("/paste"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: pasteText }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        listing?: Listing;
+      };
+      if (!res.ok || !data.listing) {
+        setPasteError(data.error ?? "Kuulutust ei õnnestunud lugeda.");
+        return;
+      }
+      setPasteOpen(false);
+      setPasteText("");
+      await refresh();
+      router.push(
+        `/objekt/${encodeURIComponent(data.listing.id)}?rent=0`,
+      );
+    } catch {
+      setPasteError("Kuulutust ei õnnestunud lisada.");
+    } finally {
+      setPasteBusy(false);
     }
-    setPasteOpen(false);
-    setPasteText("");
-    await refresh();
   }
 
   async function copyAddress() {
@@ -196,9 +212,12 @@ export function InboxView() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setPasteOpen(true)}
+                onClick={() => {
+                  setPasteError(null);
+                  setPasteOpen(true);
+                }}
               >
-                Kleebi üks kiri
+                Kleebi kuulutuse tekst
               </Button>
               <Button
                 type="button"
@@ -227,7 +246,7 @@ export function InboxView() {
       {!loading && messages.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Postkast on tühi. Sea alert ülalolevale aadressile ja sünkroni, või
-          kleebi üks kiri.
+          kleebi kuulutuse tekst.
         </p>
       ) : null}
 
@@ -289,25 +308,38 @@ export function InboxView() {
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Kleebi kiri</DialogTitle>
+            <DialogTitle>Kleebi kuulutuse tekst</DialogTitle>
             <DialogDescription>
-              Kleebi kuulutuse tekst ja kindlasti ka Idealista / Immobiliare URL
-              (brauseri aadressiribalt).
+              Kopeeri Idealista / Immobiliare kuulutusest tekst ja URL — ilma
+              e-posti suunamiseta.
             </DialogDescription>
           </DialogHeader>
+          <ol className="list-decimal space-y-1 pl-4 text-sm text-muted-foreground">
+            <li>Ava kuulutus brauseris.</li>
+            <li>
+              Kopeeri hind, aadress, pind (m²), tubade arv ja vajadusel „da
+              ristrutturare“.
+            </li>
+            <li>Lisa lõppu kuulutuse URL aadressiribalt.</li>
+            <li>Kleebi kõik siia ja vajuta „Analüüsi“.</li>
+          </ol>
           <Textarea
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            rows={8}
+            rows={10}
             placeholder={
-              "Prezzo: 289 000 €\nIndirizzo: Via Tortona 12, Milano\nSuperficie: 58 m²\nLocali: 2\nhttps://www.idealista.it/immobile/3300123/"
+              "500 €/month\nVia Fontanella, 26, Avegno\n2 rooms · 100 m²\nda ristrutturare\nhttps://www.idealista.it/immobile/4400101/"
             }
           />
           {pasteError ? (
             <p className="text-sm text-destructive">{pasteError}</p>
           ) : null}
-          <Button type="button" onClick={() => void pasteLetter()}>
-            Lisa postkasti
+          <Button
+            type="button"
+            disabled={pasteBusy || !pasteText.trim()}
+            onClick={() => void pasteListingText()}
+          >
+            {pasteBusy ? "Loen…" : "Analüüsi"}
           </Button>
         </DialogContent>
       </Dialog>
