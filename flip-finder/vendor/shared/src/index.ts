@@ -25,5 +25,7 @@ export * from "./italy-flags";
 export * from "./acquisition-costs";
 export * from "./capital-gains";
 export * from "./catasto-check";
-
 export * from "./notify-match";
+export * from "./italy-insights";
+export * from "./wish-presets";
+

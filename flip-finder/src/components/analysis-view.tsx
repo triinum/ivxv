@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   acquisitionCosts,
   buildDealMemo,
+  buildItalyInsights,
   capRate,
   cashNeeded,
   cashOnCash,
@@ -226,6 +227,16 @@ export function AnalysisView({
         (listing.price * (1 + effectiveClosingRatio))
       : null;
   const payback = paybackYears(rent, listing.price);
+  const insights = useMemo(
+    () =>
+      buildItalyInsights(listing, {
+        rentPerM2: effectiveRentPerM2,
+        cashflowMonthly: flow,
+        netYield: net,
+        flipProfit: afterReno,
+      }),
+    [listing, effectiveRentPerM2, flow, net, afterReno],
+  );
 
   const memo = useMemo(
     () =>
@@ -326,96 +337,264 @@ export function AnalysisView({
         ? "bg-destructive/10 text-destructive"
         : "bg-[color-mix(in_srgb,var(--warn)_12%,white)] text-[var(--warn)]";
 
+  const omiValueLow = Math.round(omi.band.saleMin * listing.area);
+  const omiValueHigh = Math.round(omi.band.saleMax * listing.area);
+  const listingPerM2 = Math.round(omi.listingPerM2);
+  const arvPerM2 =
+    arvValue != null && listing.area > 0
+      ? Math.round(arvValue / listing.area)
+      : null;
+  const quickAnswer = `Flip Finderi hinnangul on ${listing.address} (${formatRooms(listing.rooms)}, ${formatArea(listing.area)}) kuulutushind ${formatEuro(listing.price)} (${listingPerM2.toLocaleString("et-EE")} €/m²). Ostupakkumine 90% on ${formatEuro(offer)}. OMI müügivahemik selles piirkonnas annab umbes ${formatEuro(omiValueLow)}–${formatEuro(omiValueHigh)}; ARV pärast reno on ${formatEuro(arvValue ?? 0)} (${arvPerM2?.toLocaleString("et-EE") ?? "—"} €/m²). Cash needed ~${formatEuro(cashIn)}, rahavoog ${formatEuro(flow, true)}/kuu, neto ${net != null ? formatPct(net) : "—"}. ${memo.summary}`;
+
+  const navItems = [
+    { href: "#hinnang", label: "Hinnang" },
+    { href: "#insights", label: "Insights" },
+    { href: "#mentor", label: "Mentor" },
+    { href: "#omi", label: "OMI" },
+    { href: "#kulud", label: "Kulud" },
+    { href: "#tootlus", label: "Tootlus" },
+    { href: "#remont", label: "Remont" },
+    { href: "#registrid", label: "Registrid" },
+  ] as const;
+
   return (
-    <div className="ff-shell ff-rise flex min-h-full w-full max-w-3xl flex-col gap-8 py-10 sm:py-14">
+    <div className="ff-shell-report ff-rise flex min-h-full w-full flex-col gap-6 pb-16 pt-6 sm:pt-8">
       <p>
         <Link
           href="/"
           className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
-          ← Tagasi
+          ← Tagasi otsingusse
         </Link>
       </p>
 
-      <section className="ff-panel space-y-3 p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Flip Finder · {omi.band.region}
-        </p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          {listing.address}
-        </h1>
-        <p className="text-base text-muted-foreground">
-          {formatEuro(listing.price)} · {formatRooms(listing.rooms)} ·{" "}
-          {formatArea(listing.area)}
-        </p>
-        <a
-          href={listing.listingUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          Ava {listingPortalLabel(listing.listingUrl)}
-        </a>
-        <p className="text-sm text-muted-foreground">
-          {Math.round(omi.listingPerM2).toLocaleString("et-EE")} €/m² ·{" "}
-          {omi.band.region}
-        </p>
-      </section>
-
-      <section
-        aria-label="Peamised näitajad"
-        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-      >
-        <Kpi
-          label="Cash needed"
-          value={formatEuro(cashIn)}
-          hint="Omafinantseering + closing + reno"
-        />
-        <Kpi
-          label="Cash flow"
-          value={`${formatEuro(flow, true)}/kuu`}
-          hint="Üür − spese − mutuo"
-          tone={flow >= 0 ? "go" : "bad"}
-        />
-        <Kpi
-          label="Cap rate"
-          value={cap != null ? formatPct(cap) : "—"}
-          hint="NOI / ostupakkumine"
-        />
-        <Kpi
-          label="CoC"
-          value={coc != null ? formatPct(coc) : "—"}
-          hint="Aastane rahavoog / cash needed"
-          tone={coc != null && coc >= 0.08 ? "go" : undefined}
-        />
-      </section>
-
-      <section className="ff-panel space-y-3 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="font-display text-xl font-semibold">Tehingu skoor</h2>
-          <span
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
-          >
-            {memo.verdict}
-          </span>
+      <nav className="ff-report-nav" aria-label="Aruande sektsioonid">
+        <div className="flex gap-4 overflow-x-auto py-3 text-sm">
+          {navItems.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="shrink-0 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {item.label}
+            </a>
+          ))}
         </div>
-        <p className="font-display text-lg font-semibold tracking-tight">
-          {memo.title}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Skoor {memo.score}/100 · {memo.summary}
-        </p>
-        <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+      </nav>
+
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6" id="hinnang">
+          <header className="space-y-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--go)]">
+              Tehinguaruanne · {omi.band.region}
+              {liveMeta.zone ? ` · ${liveMeta.zone}` : ""}
+            </p>
+            <div className="space-y-2">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                {listing.address}
+              </h1>
+              <p className="text-base text-muted-foreground">
+                {formatRooms(listing.rooms)} · {formatArea(listing.area)} ·{" "}
+                {listingPerM2.toLocaleString("et-EE")} €/m²
+              </p>
+            </div>
+
+            <div className="ff-fact-rail">
+              <span>{formatEuro(listing.price)}</span>
+              <span>{formatRooms(listing.rooms)}</span>
+              <span>{formatArea(listing.area)}</span>
+              <span>{omi.band.region}</span>
+              <span>
+                <a
+                  href={listing.listingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {listingPortalLabel(listing.listingUrl)} ↗
+                </a>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <span
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
+              >
+                {memo.verdict} · {memo.score}/100
+              </span>
+              <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                OMI {omi.band.source === "zornade" ? "live" : "open data"}
+              </span>
+              {listing.needsRenovation ? (
+                <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                  Da ristrutturare
+                </span>
+              ) : null}
+            </div>
+
+            <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="ff-stat-tile">
+                <dt>ARV</dt>
+                <dd>{formatEuro(arvValue ?? 0)}</dd>
+              </div>
+              <div className="ff-stat-tile">
+                <dt>OMI vahemik</dt>
+                <dd className="text-base sm:text-lg">
+                  {formatEuro(omiValueLow)}–{formatEuro(omiValueHigh)}
+                </dd>
+              </div>
+              <div className="ff-stat-tile">
+                <dt>€/m²</dt>
+                <dd>{listingPerM2.toLocaleString("et-EE")}</dd>
+              </div>
+            </dl>
+
+            <div className="ff-kiirvastus space-y-2">
+              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--go)]">
+                Kiirvastus
+              </p>
+              <p>{quickAnswer}</p>
+            </div>
+
+            <section className="ff-panel space-y-3 p-4 sm:p-5">
+              <h2 className="font-display text-lg font-semibold">
+                Mida plaanid selle objektiga?
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Vali fookus — hüppame õigesse sektsiooni.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  { href: "#ost", label: "Ostan / teen pakkumise", hint: "90% offer + closing" },
+                  { href: "#tootlus", label: "Hoian üürile", hint: "Cash flow · CoC · cap rate" },
+                  { href: "#remont", label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
+                  { href: "#kulud", label: "Kontrollin kulusid", hint: "Sulgemine + plusvalenza" },
+                ].map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-xl border border-border bg-background px-3 py-3 transition hover:border-violet-300"
+                  >
+                    <span className="block text-sm font-semibold">{item.label}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {item.hint}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          </header>
+        </div>
+
+        <aside className="ff-panel space-y-4 p-4 lg:sticky lg:top-16 lg:self-start sm:p-5">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Hinnanguline väärtus pärast reno
+          </p>
+          <p className="font-display text-4xl font-bold tracking-tight tabular-nums">
+            {formatEuro(arvValue ?? 0)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {arvPerM2 != null ? `${arvPerM2.toLocaleString("et-EE")} €/m²` : "—"} ·{" "}
+            {formatArea(listing.area)}
+          </p>
+
+          <div>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span>{formatEuro(omiValueLow)}</span>
+              <span>OMI vahemik</span>
+              <span>{formatEuro(omiValueHigh)}</span>
+            </div>
+            <div className="ff-range-track">
+              <div className="ff-range-fill" />
+            </div>
+            <p className="mt-2 text-xs text-amber-800">
+              Kuulutus {formatEuro(listing.price)} · pakkumine {formatEuro(offer)}
+            </p>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted-foreground">Cash needed</dt>
+              <dd className="font-semibold tabular-nums">{formatEuro(cashIn)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Cash flow</dt>
+              <dd
+                className={`font-semibold tabular-nums ${flow >= 0 ? "text-[var(--go)]" : "text-destructive"}`}
+              >
+                {formatEuro(flow, true)}/kuu
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Cap rate</dt>
+              <dd className="font-semibold tabular-nums">
+                {cap != null ? formatPct(cap) : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">CoC</dt>
+              <dd className="font-semibold tabular-nums">
+                {coc != null ? formatPct(coc) : "—"}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="rounded-xl bg-muted/60 px-3 py-3 text-sm">
+            <p className="font-medium">{memo.title}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              {memo.summary}
+            </p>
+          </div>
+
+          <a
+            href={listing.listingUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ className: "ff-gradient-btn w-full" })}
+          >
+            Ava kuulutus →
+          </a>
+        </aside>
+      </div>
+
+      <section id="insights" className="ff-panel space-y-4 p-5 sm:p-6">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Itaalia insights
+          </p>
+          <h2 className="font-display text-2xl font-semibold">{insights.headline}</h2>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3 rounded-xl border border-[color-mix(in_srgb,var(--go)_25%,white)] bg-[color-mix(in_srgb,var(--go)_6%,white)] p-4">
+            <p className="text-sm font-semibold text-emerald-800">✓ Tugevused</p>
+            <ul className="space-y-3">
+              {insights.pros.map((p) => (
+                <li key={p} className="text-sm leading-6">
+                  {p}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+            <p className="text-sm font-semibold text-amber-950">Tasub jälgida</p>
+            <ul className="space-y-3">
+              {insights.cons.map((c) => (
+                <li key={c} className="text-sm leading-6">
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
           {memo.bullets.map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>
       </section>
 
-      <Separator />
-
-      <section className="ff-panel space-y-3 p-5 sm:p-6">
-        <h2 className="font-display text-xl font-semibold">
+      <section id="mentor" className="ff-panel space-y-3 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">
           Mentorina kohvilauas
         </h2>
         {adviceLoading && !advice ? (
@@ -484,8 +663,8 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">OMI turg</h2>
+      <section id="omi" className="ff-panel space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">OMI turg</h2>
         <p className="text-sm text-muted-foreground">{omi.band.note}</p>
         <dl className="space-y-2 text-sm">
           <Row
@@ -563,8 +742,8 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">Catasto (INSPIRE / WFS)</h2>
+      <section id="registrid" className="ff-panel space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Catasto (INSPIRE / WFS)</h2>
         <p className="text-sm text-muted-foreground">
           Ametlik katastri kaart on tasuta WFS/WMS teenusena (INSPIRE). Visura
           näitab particella / foglio / subalterno; WFS annab piirid vektoriina.
@@ -659,8 +838,8 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-medium">Ostupakkumine</h2>
+      <section id="ost" className="ff-panel space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Ostupakkumine</h2>
         <p>
           Ostupakkumine (90%): <strong>{formatEuro(offer)}</strong>
         </p>
@@ -783,6 +962,7 @@ export function AnalysisView({
 
       <Separator />
 
+      <div id="kulud" className="scroll-mt-20 space-y-6">
       <PurchaseCostsTool
         defaultPrice={offer}
         defaultLoanPct={Math.round(ltv * 100)}
@@ -791,8 +971,6 @@ export function AnalysisView({
         onBreakdownChange={onClosingChange}
       />
 
-      <Separator />
-
       <CapitalGainsTool
         defaultSalePrice={arvValue}
         defaultPurchasePrice={offer}
@@ -800,19 +978,16 @@ export function AnalysisView({
         defaultYears={3}
       />
 
-      <Separator />
-
       <CatastoCheckTool
         advertisedM2={listing.area}
         catastoUrl={catastoUrl()}
         geoportaleUrl={geoLink}
         wfsBboxUrl={liveMeta.wfsBbox}
       />
+      </div>
 
-      <Separator />
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">Tootlus</h2>
+      <section id="tootlus" className="ff-panel space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Tootlus</h2>
         <p className="text-sm text-muted-foreground">
           Kuuüür = {formatArea(listing.area)} ×{" "}
           {formatEuro(effectiveRentPerM2, true)}/m² ={" "}
@@ -963,8 +1138,8 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-medium">Remont</h2>
+      <section id="remont" className="ff-panel space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-2xl font-semibold">Remont</h2>
         <ul className="space-y-3">
           {jobs.map((job) => (
             <li key={job.key} className="flex items-start gap-3">
@@ -1020,8 +1195,8 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">Conservatoria</h2>
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
+        <h2 className="font-display text-xl font-semibold">Conservatoria</h2>
         <p className="text-sm text-muted-foreground">
           Omanikku ja hüpoteeki (ipoteca) automaatselt ei loeta. Ava
           registri immobiliari käsitsi.

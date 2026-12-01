@@ -7,10 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
+  WISH_PRESETS,
+  applyWishPreset,
   parseWish,
   wishSummary,
   type NotifyMinTier,
   type Wish,
+  type WishPresetId,
 } from "@flip-finder/shared";
 
 type NotifyPublic = {
@@ -37,6 +40,8 @@ type NotificationItem = {
   title: string;
   body: string;
   url: string;
+  pros?: string[];
+  cons?: string[];
   read: boolean;
 };
 
@@ -262,6 +267,30 @@ export function MorningAlertsSetup() {
 
       <form onSubmit={saveWish} className="space-y-3">
         <div className="space-y-2">
+          <Label>Preset (Kurby-stiilis roll)</Label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {WISH_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="rounded-xl border border-border bg-background px-3 py-2 text-left transition hover:border-violet-300"
+                onClick={() => {
+                  const applied = applyWishPreset(preset.id as WishPresetId);
+                  setWishQuery(applied.query);
+                  setMinTier(applied.minTier);
+                  setEnabled(true);
+                }}
+              >
+                <span className="block text-sm font-semibold">{preset.label}</span>
+                <span className="mt-0.5 block text-[0.7rem] leading-4 text-muted-foreground">
+                  {preset.description}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
           <Label htmlFor="wish-query">Salvestatud otsing</Label>
           <Textarea
             id="wish-query"
@@ -373,11 +402,25 @@ export function MorningAlertsSetup() {
                   !item.read && "bg-muted/60",
                 )}
               >
-                <span className="block">
+                <span className="block space-y-1">
                   <span className="font-medium">{item.title}</span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     {item.body}
                   </span>
+                  {item.pros?.length || item.cons?.length ? (
+                    <span className="block space-y-0.5 text-[0.7rem] leading-4">
+                      {item.pros?.slice(0, 2).map((p) => (
+                        <span key={p} className="block text-emerald-800">
+                          + {p}
+                        </span>
+                      ))}
+                      {item.cons?.slice(0, 2).map((c) => (
+                        <span key={c} className="block text-amber-900">
+                          − {c}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
                 </span>
               </Link>
             </li>

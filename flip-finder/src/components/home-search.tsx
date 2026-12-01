@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  WISH_PRESETS,
+  applyWishPreset,
   formatArea,
   formatEuro,
   formatPct,
@@ -23,7 +25,7 @@ import {
   rankListingsByProfit,
   wishSummary,
 } from "@flip-finder/shared";
-import type { Listing, Wish } from "@flip-finder/shared";
+import type { Listing, Wish, WishPresetId } from "@flip-finder/shared";
 import { publicInboxUrl } from "@/lib/services";
 
 const PLACEHOLDER =
@@ -289,6 +291,28 @@ export function HomeSearch() {
                     automaatselt.
                   </p>
                 )}
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                {WISH_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="rounded-xl border border-border bg-white px-3 py-2 text-left transition hover:border-violet-300"
+                    onClick={() => {
+                      const applied = applyWishPreset(preset.id as WishPresetId);
+                      setQuery(applied.query);
+                      submit(applied.query);
+                    }}
+                  >
+                    <span className="block text-sm font-semibold text-foreground">
+                      {preset.label}
+                    </span>
+                    <span className="mt-0.5 block text-[0.7rem] leading-4 text-muted-foreground">
+                      {preset.description}
+                    </span>
+                  </button>
+                ))}
               </div>
 
               <div className="flex flex-wrap gap-2">

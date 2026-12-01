@@ -1,5 +1,9 @@
 import { filterInbox } from "./filter-listings";
 import {
+  buildItalyInsights,
+  formatInsightsForNotify,
+} from "./italy-insights";
+import {
   rankListingsByProfit,
   type ListingProfitSnapshot,
   type ListingProfitTier,
@@ -50,5 +54,22 @@ export function notifyBodyForMatch(row: ListingProfitSnapshot): string {
       ? `${(row.netYield * 100).toLocaleString("et-EE", { maximumFractionDigits: 1 })}% neto`
       : "neto n/a";
   const flow = `${Math.round(row.cashflowMonthly).toLocaleString("et-EE")} €/kuu`;
-  return `${row.listing.price.toLocaleString("et-EE")} € · ${yieldLabel} · ${flow}`;
+  const head = `${row.listing.price.toLocaleString("et-EE")} € · ${yieldLabel} · ${flow}`;
+  const insights = buildItalyInsights(row.listing, {
+    rentPerM2: row.rentPerM2,
+    snapshot: row,
+  });
+  // Keep push/digest readable: numbers + one pro + one con.
+  return `${head}. + ${insights.pros[0]} − ${insights.cons[0]}`;
+}
+
+export function notifyInsightsForMatch(row: ListingProfitSnapshot) {
+  return buildItalyInsights(row.listing, {
+    rentPerM2: row.rentPerM2,
+    snapshot: row,
+  });
+}
+
+export function notifyPushBodyForMatch(row: ListingProfitSnapshot): string {
+  return formatInsightsForNotify(notifyInsightsForMatch(row)).slice(0, 180);
 }

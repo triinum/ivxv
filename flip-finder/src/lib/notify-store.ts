@@ -10,6 +10,8 @@ export type StoredNotification = {
   title: string;
   body: string;
   url: string;
+  pros?: string[];
+  cons?: string[];
   read: boolean;
   pushed: boolean;
 };

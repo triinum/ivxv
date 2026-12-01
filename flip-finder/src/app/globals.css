@@ -124,11 +124,53 @@
   .ff-shell {
     @apply mx-auto w-full max-w-5xl px-5;
   }
+  .ff-shell-report {
+    @apply mx-auto w-full max-w-6xl px-5;
+  }
   .ff-panel {
     @apply rounded-2xl border border-border bg-card;
     box-shadow:
       0 1px 2px rgba(15, 23, 41, 0.04),
       0 10px 28px rgba(15, 23, 41, 0.05);
+  }
+  .ff-fact-rail {
+    @apply flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground;
+  }
+  .ff-fact-rail > span {
+    @apply relative;
+  }
+  .ff-fact-rail > span:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -0.55rem;
+    height: 0.75rem;
+    width: 1px;
+    transform: translateY(-50%);
+    background: var(--border);
+  }
+  .ff-stat-tile {
+    @apply rounded-xl border border-border bg-[color-mix(in_srgb,var(--go)_6%,white)] px-3 py-3;
+  }
+  .ff-stat-tile dt {
+    @apply text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+  .ff-stat-tile dd {
+    @apply mt-1 font-display text-lg font-semibold tracking-tight tabular-nums text-foreground;
+  }
+  .ff-kiirvastus {
+    @apply rounded-xl border border-[color-mix(in_srgb,var(--go)_35%,white)] bg-[color-mix(in_srgb,var(--go)_8%,white)] px-4 py-3 text-sm leading-6 text-foreground;
+    border-left-width: 4px;
+  }
+  .ff-range-track {
+    @apply relative mt-3 h-2 rounded-full bg-muted;
+  }
+  .ff-range-fill {
+    @apply absolute inset-y-0 left-[8%] right-[8%] rounded-full;
+    background: linear-gradient(90deg, #86efac, #16a249);
+  }
+  .ff-report-nav {
+    @apply sticky top-0 z-20 -mx-5 mb-6 border-b border-border bg-[color-mix(in_srgb,var(--background)_92%,white)] px-5 backdrop-blur;
   }
   .ff-panel-hover {
     transition:

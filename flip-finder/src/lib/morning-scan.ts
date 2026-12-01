@@ -3,6 +3,8 @@ import {
   formatPct,
   matchListingsForNotify,
   notifyBodyForMatch,
+  notifyInsightsForMatch,
+  notifyPushBodyForMatch,
   notifyTitleForMatch,
   wishSummary,
 } from "@flip-finder/shared";
@@ -97,6 +99,7 @@ export async function runMorningScan(opts?: {
     const createdAt = new Date().toISOString();
     const items = matches.slice(0, 20).map((row) => {
       const listingId = row.listing.id;
+      const insights = notifyInsightsForMatch(row);
       return {
         id: `n-${user.sub.slice(0, 12)}-${listingId}`.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64),
         listingId,
@@ -105,6 +108,8 @@ export async function runMorningScan(opts?: {
         title: notifyTitleForMatch(row),
         body: notifyBodyForMatch(row),
         url: `${base}/objekt/${encodeURIComponent(listingId)}?rent=${row.rentPerM2 || 0}`,
+        pros: insights.pros,
+        cons: insights.cons,
       };
     });
 
@@ -129,7 +134,7 @@ export async function runMorningScan(opts?: {
         title: `Flip Finder · ${items.length} uut kuulutust`,
         body: `${notifyTitleForMatch(top)} · ${
           top.netYield != null ? formatPct(top.netYield) : "—"
-        } neto · ${formatEuro(top.listing.price)}`,
+        } · ${formatEuro(top.listing.price)}. ${notifyPushBodyForMatch(top)}`,
         url: items[0]!.url,
       });
       if (push.ok) {
