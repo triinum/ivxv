@@ -183,7 +183,7 @@ export function HomeSearch() {
                 href="/postkast"
                 className="text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
               >
-                Postkast
+                Registreeri / e-post
               </Link>
               <Button
                 type="button"

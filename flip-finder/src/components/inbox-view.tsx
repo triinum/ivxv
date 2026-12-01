@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import type { EmailMessage, Listing } from "@flip-finder/shared";
 import { publicInboxUrl } from "@/lib/services";
+import { UserEmailSetup } from "@/components/user-email-setup";
 
 type Config = {
   inboundEmail: string;
@@ -37,6 +38,7 @@ export function InboxView() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasteBusy, setPasteBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -121,11 +123,14 @@ export function InboxView() {
   }
 
   async function copyAddress() {
-    if (!config?.inboundEmail) return;
-    await navigator.clipboard.writeText(config.inboundEmail);
+    const value = userEmail || config?.inboundEmail;
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
+
+  const alertEmail = userEmail || config?.inboundEmail || null;
 
   return (
     <div className="ff-shell ff-rise flex min-h-full w-full max-w-3xl flex-col gap-8 py-10 sm:py-14">
@@ -140,16 +145,18 @@ export function InboxView() {
 
       <header className="ff-panel space-y-3 p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Flip Finder · Postkast
+          Flip Finder · Italia · Postkast
         </p>
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-          E-kirjad
+          Sinu teavitused
         </h1>
         <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Sea Idealista / Immobiliare alert alltoodud aadressile. Flip Finder
-          loeb postkastist uued teated ja parsib kuulutused.
+          Registreeri oma e-post, sea Idealista.it alert sellele aadressile ja
+          too kuulutused siia sünkrooni või kleepimisega.
         </p>
       </header>
+
+      <UserEmailSetup onEmailChange={setUserEmail} />
 
       {banner ? (
         <p className="rounded-md bg-muted px-3 py-2 text-sm">{banner}</p>
@@ -159,47 +166,47 @@ export function InboxView() {
         <section className="space-y-5 border-y py-6">
           <div className="space-y-3">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              1. Kopeeri see aadress Idealista alerti
+              1. Idealista alerti aadress
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <code className="rounded bg-muted px-3 py-2 text-sm">
-                {config.inboundEmail}
+                {alertEmail ?? "—"}
               </code>
               <Button
                 type="button"
                 size="sm"
                 onClick={() => void copyAddress()}
-                disabled={Boolean(config.demoAddress)}
+                disabled={!alertEmail}
               >
-                {copied ? "Kopeeritud" : "Kopeeri aadress"}
+                {copied ? "Kopeeritud" : "Kopeeri"}
               </Button>
             </div>
-            {config.demoAddress ? (
-              <p className="text-sm text-destructive">
-                See on demoaadress. Sea Cursor Secretsis{" "}
-                <code className="text-xs">INBOUND_EMAIL</code> oma päris
-                postkastile (nt Gmail) — sama aadress, mida Idealista kasutab.
-                Lugemiseks lisa ka{" "}
-                <code className="text-xs">EAGENT_IMAP_HOST</code>,{" "}
-                <code className="text-xs">EAGENT_IMAP_USER</code>,{" "}
-                <code className="text-xs">EAGENT_IMAP_PASSWORD</code> (Gmail:
-                app password).
+            {userEmail ? (
+              <p className="text-xs text-muted-foreground">
+                Kasutad oma salvestatud e-posti. Idealista.it → alert → kleebi
+                see aadress.
+              </p>
+            ) : config.demoAddress ? (
+              <p className="text-sm text-amber-800">
+                Ülal pole veel sinu e-posti. Lisa see registreerimise vormis —
+                või sea adminina{" "}
+                <code className="text-xs">INBOUND_EMAIL</code> + IMAP saladused.
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Idealista / Immobiliare → alert → kleebi see aadress. Gmailis
-                võid ka forwardida teise aadressilt siia.
+                Serveri vaikimisi aadress. Soovitame registreerida oma e-posti
+                ülal, et alert läheks otse sulle.
               </p>
             )}
           </div>
 
           <div className="space-y-2">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              2. Sünkroni postkast
+              2. Too kuulutused Flip Finderisse
             </p>
             <p className="text-sm text-muted-foreground">
-              Flip Finder tõmbab viimased kirjad IMAP-iga ja jätab alles
-              Idealista / Immobiliare teated.
+              Kui kirjad on sinu postkastis, sünkroni IMAP-iga või kleebi ühe
+              kuulutuse tekst.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <Button
@@ -232,8 +239,8 @@ export function InboxView() {
             </div>
             {!config.imapConfigured ? (
               <p className="text-xs text-muted-foreground">
-                Sünkroon ootab IMAP saladusi. Seni saad kuulutusi kleepida või
-                kasutada näidiskirju.
+                Automaatne sünkroon vajab Gmail IMAP saladusi (host, user, app
+                password). Seni töötab kleepimine alati.
               </p>
             ) : null}
           </div>
