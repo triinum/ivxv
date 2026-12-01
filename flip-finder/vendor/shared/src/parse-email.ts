@@ -190,6 +190,23 @@ export function parseEmailListing(
       body,
     ) || undefined;
 
+  const heating =
+    body.match(
+      /\b((?:individual\s+heating|riscaldamento)[^\n]{0,40}|GPL|propane\/butane\s+gas|propane|butane|metano|pompa\s+di\s+calore)\b/i,
+    )?.[0]
+      ?.trim()
+      .slice(0, 80) || undefined;
+
+  const energyLabel =
+    body.match(
+      /\b(?:APE|classe\s+energetica|energy\s+(?:class|efficiency(?:\s+rating)?))[^\nA-G]{0,30}\b([A-G])\b/i,
+    )?.[1] ||
+    (/\b(ECI\s+not\s+indicated|APE\s+non\s+indicat|non\s+indicat[ao])\b/i.test(
+      body,
+    )
+      ? "unknown"
+      : undefined);
+
   return {
     id,
     address: address
@@ -203,5 +220,8 @@ export function parseEmailListing(
     listingUrl: listingUrl.replace(/[),.;]+$/, ""),
     source,
     needsRenovation,
+    description: body.slice(0, 3500),
+    heating,
+    energyLabel,
   };
 }

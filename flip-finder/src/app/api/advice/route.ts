@@ -26,6 +26,8 @@ type Body = {
   valueAfterReno?: number | null;
   profitAfterReno?: number | null;
   liveBand?: OmiBand | null;
+  /** Spese condominiali / monthly maintenance from the analysis UI. */
+  condoFeesMonthly?: number;
 };
 
 export async function POST(req: Request) {
@@ -96,6 +98,12 @@ export async function POST(req: Request) {
     profitAfterReno,
   });
 
+  const condoFeesMonthly =
+    typeof body.condoFeesMonthly === "number" &&
+    Number.isFinite(body.condoFeesMonthly)
+      ? body.condoFeesMonthly
+      : 0;
+
   const facts = buildAdviceFacts({
     listing,
     offer,
@@ -108,6 +116,7 @@ export async function POST(req: Request) {
     profitAfterReno,
     omi,
     memo,
+    condoFeesMonthly,
   });
 
   const configured = adviceProvidersConfigured();

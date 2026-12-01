@@ -208,6 +208,7 @@ export function AnalysisView({
           valueAfterReno: arvValue,
           profitAfterReno: afterReno,
           liveBand,
+          condoFeesMonthly: maint,
         }),
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -238,6 +239,7 @@ export function AnalysisView({
     arvValue,
     afterReno,
     liveBand,
+    maint,
   ]);
 
   function applyMaterialsToReno() {
@@ -329,11 +331,38 @@ export function AnalysisView({
               {advice.headline}
             </p>
             <p className="text-sm leading-6">{advice.verdict_explanation}</p>
-            <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
-              {advice.bullet_points.map((b) => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
+            {advice.pros?.length ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Mis mulle meeldib</p>
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+                  {advice.pros.map((b) => (
+                    <li key={b}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {advice.risks?.length ? (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Kus ma ettevaatlik oleksin</p>
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+                  {advice.risks.map((b) => (
+                    <li key={b}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : advice.bullet_points?.length ? (
+              <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+                {advice.bullet_points.map((b) => (
+                  <li key={b}>{b}</li>
+                ))}
+              </ul>
+            ) : null}
+            {advice.suitable_for ? (
+              <p className="text-sm leading-6">
+                <span className="font-medium">Kellele sobib: </span>
+                {advice.suitable_for}
+              </p>
+            ) : null}
             <p className="text-sm">
               <span className="font-medium">Mina sinu asemel: </span>
               {advice.actionable_tip}

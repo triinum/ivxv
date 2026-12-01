@@ -11,6 +11,12 @@ export type Listing = {
   emailId?: string;
   /** True when listing text suggests renovation / da ristrutturare. */
   needsRenovation?: boolean;
+  /** Raw listing / email body excerpt for mentor red-flag scan. */
+  description?: string;
+  /** e.g. propane / GPL / metano — if parsed from text. */
+  heating?: string;
+  /** APE / energy class if known (A–G or "unknown"). */
+  energyLabel?: string;
 };
 
 export type Wish = {

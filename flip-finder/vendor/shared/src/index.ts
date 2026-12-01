@@ -21,4 +21,5 @@ export * from "./deal-memo";
 export * from "./zornade";
 export * from "./advice";
 export * from "./listing-score";
+export * from "./italy-flags";
 
