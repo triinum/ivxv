@@ -17,8 +17,10 @@ import {
 import {
   formatArea,
   formatEuro,
+  formatPct,
   formatRooms,
   parseWish,
+  rankListingsByProfit,
   wishSummary,
 } from "@flip-finder/shared";
 import type { Listing, Wish } from "@flip-finder/shared";
@@ -62,6 +64,18 @@ export function HomeSearch() {
 
   const parsed = useMemo(() => parseWish(query), [query]);
   const chips = useMemo(() => wishSummary(parsed), [parsed]);
+
+  const ranked = useMemo(
+    () =>
+      rankListingsByProfit(listings, {
+        rentPerM2: wish?.rentPerM2,
+        renovateFocus: wish?.renovate ?? listings.some((l) => l.needsRenovation),
+      }),
+    [listings, wish?.rentPerM2, wish?.renovate],
+  );
+  const goodCount = ranked.filter(
+    (r) => r.tier === "good" || r.tier === "strong",
+  ).length;
 
   const fetchList = useCallback(async (next: Wish) => {
     setLoading(true);
@@ -392,68 +406,96 @@ export function HomeSearch() {
               </p>
             ) : null}
 
-            {!loading && listings.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
-                      <th className="py-3 pr-3 font-semibold">Aadress</th>
-                      <th className="py-3 pr-3 font-semibold">Hind</th>
-                      <th className="py-3 pr-3 font-semibold">Toad</th>
-                      <th className="py-3 pr-3 font-semibold">Pindala</th>
-                      <th className="py-3 pr-3 font-semibold">Portaal</th>
-                      <th className="py-3 font-semibold" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {listings.map((listing) => {
-                      const rent = wish?.rentPerM2 ?? 0;
-                      const href = `/objekt/${listing.id}?rent=${encodeURIComponent(String(rent))}`;
-                      return (
-                        <tr
-                          key={listing.id}
-                          className="border-b border-border/70 transition hover:bg-secondary/40 last:border-0"
-                        >
-                          <td className="py-3.5 pr-3 font-medium">
-                            <span>{listing.address}</span>
-                            {listing.needsRenovation ? (
-                              <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                                da ristrutturare
-                              </span>
-                            ) : null}
-                          </td>
-                          <td className="py-3.5 pr-3 whitespace-nowrap tabular-nums">
-                            {formatEuro(listing.price)}
-                          </td>
-                          <td className="py-3.5 pr-3">
-                            {formatRooms(listing.rooms)}
-                          </td>
-                          <td className="py-3.5 pr-3 whitespace-nowrap">
-                            {formatArea(listing.area)}
-                          </td>
-                          <td className="py-3.5 pr-3">
-                            <a
-                              href={listing.listingUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-medium text-primary underline-offset-4 hover:underline"
-                            >
-                              {listingPortalLabel(listing.listingUrl)}
-                            </a>
-                          </td>
-                          <td className="py-3.5 text-right">
-                            <Link
-                              href={href}
-                              className={buttonVariants({ size: "sm" })}
-                            >
-                              Analüüsi
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {!loading && ranked.length > 0 ? (
+              <div className="space-y-3">
+                {goodCount > 0 ? (
+                  <p className="text-sm text-[var(--go)]">
+                    <span className="font-semibold">{goodCount}</span> kuulutust
+                    hea netoga — need on üleval.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Sortitud netotootluse järgi. Ükski ei ületa veel „hea neto“
+                    läve (netotootlus ≥ 6%).
+                  </p>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+                        <th className="py-3 pr-3 font-semibold">Aadress</th>
+                        <th className="py-3 pr-3 font-semibold">Hind</th>
+                        <th className="py-3 pr-3 font-semibold">Neto</th>
+                        <th className="py-3 pr-3 font-semibold">Aastas</th>
+                        <th className="py-3 pr-3 font-semibold">Pind</th>
+                        <th className="py-3 font-semibold" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ranked.map((row) => {
+                        const listing = row.listing;
+                        const rentParam = wish?.rentPerM2 ?? row.rentPerM2;
+                        const href = `/objekt/${listing.id}?rent=${encodeURIComponent(String(rentParam))}`;
+                        const highlight =
+                          row.tier === "strong" || row.tier === "good";
+                        return (
+                          <tr
+                            key={listing.id}
+                            className={
+                              highlight
+                                ? "border-b border-[color-mix(in_srgb,var(--go)_25%,transparent)] bg-[color-mix(in_srgb,var(--go)_8%,white)] last:border-0"
+                                : "border-b border-border/70 transition hover:bg-secondary/40 last:border-0"
+                            }
+                          >
+                            <td className="py-3.5 pr-3 font-medium">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span>{listing.address}</span>
+                                {row.badge ? (
+                                  <span className="rounded-md bg-[color-mix(in_srgb,var(--go)_14%,white)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--go)]">
+                                    {row.badge}
+                                  </span>
+                                ) : null}
+                              </div>
+                              {listing.needsRenovation ? (
+                                <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                                  da ristrutturare
+                                  {row.flipProfit != null
+                                    ? ` · flip ${formatEuro(row.flipProfit, true)}`
+                                    : ""}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-3.5 pr-3 whitespace-nowrap tabular-nums">
+                              {formatEuro(listing.price)}
+                            </td>
+                            <td className="py-3.5 pr-3 whitespace-nowrap tabular-nums font-semibold">
+                              {row.netYield != null
+                                ? formatPct(row.netYield)
+                                : "—"}
+                            </td>
+                            <td className="py-3.5 pr-3 whitespace-nowrap tabular-nums text-muted-foreground">
+                              {formatEuro(row.netAnnual)}
+                            </td>
+                            <td className="py-3.5 pr-3 whitespace-nowrap">
+                              {formatArea(listing.area)}
+                            </td>
+                            <td className="py-3.5 text-right">
+                              <Link
+                                href={href}
+                                className={buttonVariants({
+                                  size: "sm",
+                                  variant: highlight ? "default" : "outline",
+                                })}
+                              >
+                                Analüüsi
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : null}
 

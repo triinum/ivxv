@@ -20,4 +20,5 @@ export * from "./omi-bands";
 export * from "./deal-memo";
 export * from "./zornade";
 export * from "./advice";
+export * from "./listing-score";
 
