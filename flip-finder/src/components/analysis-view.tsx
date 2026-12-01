@@ -36,7 +36,12 @@ import {
   geoportaleCatastoUrl,
 } from "@flip-finder/shared";
 import { Button } from "@/components/ui/button";
-import type { Listing, OmiBand, RenoJob } from "@flip-finder/shared";
+import type {
+  AdvisorAdvice,
+  Listing,
+  OmiBand,
+  RenoJob,
+} from "@flip-finder/shared";
 
 function listingPortalLabel(url: string): string {
   if (/immobiliare\.it/i.test(url)) return "Immobiliare";
@@ -61,6 +66,9 @@ export function AnalysisView({
     zone?: string;
     wfsBbox?: string | null;
   }>({ zornadeConfigured: false });
+  const [advice, setAdvice] = useState<AdvisorAdvice | null>(null);
+  const [adviceProvider, setAdviceProvider] = useState<string | null>(null);
+  const [adviceLoading, setAdviceLoading] = useState(false);
 
   const materials = useMemo(
     () => materialCostBreakdown(listing.area),
@@ -165,6 +173,57 @@ export function AnalysisView({
     [listing.address],
   );
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setAdviceLoading(true);
+    const timer = window.setTimeout(() => {
+      fetch("/api/advice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          listing,
+          rentPerM2: effectiveRentPerM2,
+          offer,
+          rentMonthly: rent,
+          netYield: net,
+          cashflow: flow,
+          renoTotal,
+          valueAfterReno: arvValue,
+          profitAfterReno: afterReno,
+          liveBand,
+        }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.advice) return;
+          setAdvice(data.advice as AdvisorAdvice);
+          setAdviceProvider(
+            typeof data.provider === "string" ? data.provider : null,
+          );
+        })
+        .catch(() => {
+          /* keep previous / empty */
+        })
+        .finally(() => setAdviceLoading(false));
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    listing,
+    effectiveRentPerM2,
+    offer,
+    rent,
+    net,
+    flow,
+    renoTotal,
+    arvValue,
+    afterReno,
+    liveBand,
+  ]);
+
   function applyMaterialsToReno() {
     setJobs((all) =>
       all.map((j) =>
@@ -216,6 +275,42 @@ export function AnalysisView({
             <li key={b}>{b}</li>
           ))}
         </ul>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Nõuanne lihtsas keeles</h2>
+        {adviceLoading && !advice ? (
+          <p className="text-sm text-muted-foreground">Koostan kokkuvõtet…</p>
+        ) : advice ? (
+          <>
+            <p className="text-base font-semibold tracking-tight">
+              {advice.headline}
+            </p>
+            <p className="text-sm leading-6">{advice.verdict_explanation}</p>
+            <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+              {advice.bullet_points.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+            <p className="text-sm">
+              <span className="font-medium">Enne pakkumist: </span>
+              {advice.actionable_tip}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {adviceProvider === "openai"
+                ? "Kirjutatud OpenAI abil arvutusandmete põhjal."
+                : adviceProvider === "gemini"
+                  ? "Kirjutatud Gemini abil arvutusandmete põhjal."
+                  : "Kohalik mall (lisa OPENAI_API_KEY või GEMINI_API_KEY elavaks tekstiks)."}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Kokkuvõtet ei õnnestunud laadida.
+          </p>
+        )}
       </section>
 
       <Separator />
