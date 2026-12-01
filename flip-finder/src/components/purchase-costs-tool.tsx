@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  ACQUISITION_GROUP_LABELS,
   acquisitionCosts,
   formatEuro,
   formatPct,
+  type AcquisitionCostGroup,
   type PurchaseProfile,
 } from "@flip-finder/shared";
 import { Input } from "@/components/ui/input";
@@ -21,16 +23,30 @@ const PROFILES: { id: PurchaseProfile; label: string }[] = [
   { id: "da-costruttore", label: "Uusarendus (arendaja / IVA)" },
 ];
 
+const GROUP_ORDER: AcquisitionCostGroup[] = [
+  "taxes",
+  "notary",
+  "agency",
+  "mortgage",
+  "other",
+];
+
 export function PurchaseCostsTool({
   defaultPrice,
+  defaultLoanPct = 70,
+  onBreakdownChange,
 }: {
   defaultPrice: number;
+  /** Match analysis mutuo LTV so mortgage closing lines show by default. */
+  defaultLoanPct?: number;
+  onBreakdownChange?: (total: number, allIn: number, ratio: number) => void;
 }) {
   const [price, setPrice] = useState(String(Math.round(defaultPrice)));
   const [profile, setProfile] = useState<PurchaseProfile>("seconda-casa");
   const [agency, setAgency] = useState(true);
-  const [loanPct, setLoanPct] = useState("0");
+  const [loanPct, setLoanPct] = useState(String(defaultLoanPct));
   const [rendita, setRendita] = useState("");
+  const [foreignExtras, setForeignExtras] = useState(true);
 
   const breakdown = useMemo(() => {
     const purchasePrice = parseMoney(price);
@@ -41,18 +57,27 @@ export function PurchaseCostsTool({
       includeAgency: agency,
       loanAmount: Math.round(purchasePrice * loanShare),
       cadastralIncome: parseMoney(rendita) || undefined,
+      includeForeignExtras: foreignExtras,
     });
-  }, [price, profile, agency, loanPct, rendita]);
+  }, [price, profile, agency, loanPct, rendita, foreignExtras]);
+
+  useEffect(() => {
+    onBreakdownChange?.(
+      breakdown.total,
+      breakdown.allInCost,
+      breakdown.totalPct,
+    );
+  }, [breakdown.total, breakdown.allInCost, breakdown.totalPct, onBreakdownChange]);
 
   return (
     <section className="ff-panel space-y-4 p-5 sm:p-6">
       <div className="space-y-1">
         <h2 className="font-display text-xl font-semibold">
-          Ostukulud (Itaalia)
+          Kõik sulgemiskulud (closing costs)
         </h2>
         <p className="text-sm text-muted-foreground">
-          Registro, notar, maakler ja laen — kui palju läheb kuulutuse hinnast
-          üle. Nagu CasaValidatori ITP, aga Itaalia reeglitega.
+          Maksud, notar, maakler, laen, visura/voltura — kõik read eraldi, et
+          all-in hind ei tuleks üllatusena.
         </p>
       </div>
 
@@ -97,7 +122,7 @@ export function PurchaseCostsTool({
               />
               <p className="text-xs text-muted-foreground">
                 Kui sisestad, arvestame registro prezzo-valore pealt (sageli
-                odavam kui ostuhinnalt 9%/2%).
+                odavam).
               </p>
             </div>
           ) : null}
@@ -111,6 +136,15 @@ export function PurchaseCostsTool({
             Ostja maksab maakleritasu (~3% + IVA)
           </label>
 
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={foreignExtras}
+              onChange={(e) => setForeignExtras(e.target.checked)}
+            />
+            Välismaalase lisad (tõlked / abi)
+          </label>
+
           <div className="space-y-2">
             <Label htmlFor="pc-loan">Laen ostuhinnast (%)</Label>
             <Input
@@ -120,13 +154,14 @@ export function PurchaseCostsTool({
               onChange={(e) => setLoanPct(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              0 = sularaha. Nt 70 lisab hüpoteegi maksu ja panga kulud.
+              Vaikimisi 70% (nagu mutuo all) — nii tulevad hüpoteegi maks ja
+              panga kulud kohe nähtavale. 0 = sularaha.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-violet-50/70 p-5 shadow-lg shadow-blue-500/10">
-          <div className="space-y-3">
+        <div className="flex flex-col gap-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-violet-50/70 p-5 shadow-lg shadow-blue-500/10">
+          <div className="space-y-2">
             <p className="text-xs font-semibold tracking-wide text-blue-700/80 uppercase">
               Kokku sulgemiskulud
             </p>
@@ -134,10 +169,10 @@ export function PurchaseCostsTool({
               {formatEuro(breakdown.total)}
             </p>
             <p className="text-sm text-muted-foreground">
-              ≈ {formatPct(breakdown.totalPct)} ostuhinnast · all-in{" "}
-              <span className="font-medium text-foreground">
-                {formatEuro(breakdown.allInCost)}
-              </span>
+              ≈ {formatPct(breakdown.totalPct)} ostuhinnast
+            </p>
+            <p className="text-base font-semibold">
+              All-in: {formatEuro(breakdown.allInCost)}
             </p>
             {breakdown.prezzoValoreApplied ? (
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
@@ -145,20 +180,62 @@ export function PurchaseCostsTool({
                 {formatEuro(breakdown.taxBase)}.
               </p>
             ) : null}
-            <dl className="space-y-1.5 text-sm">
-              {breakdown.lines.map((line) => (
-                <div
-                  key={line.key}
-                  className="flex items-baseline justify-between gap-3 border-b border-border/60 py-1.5 last:border-0"
-                >
-                  <dt className="text-muted-foreground">{line.label}</dt>
-                  <dd className="shrink-0 font-medium">
-                    {formatEuro(line.amount)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
           </div>
+
+          <div className="space-y-4">
+            {GROUP_ORDER.map((group) => {
+              const groupLines = breakdown.lines.filter((l) => l.group === group);
+              if (!groupLines.length) return null;
+              return (
+                <div key={group} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3 border-b border-border/80 pb-1">
+                    <p className="text-xs font-semibold tracking-wide text-foreground uppercase">
+                      {ACQUISITION_GROUP_LABELS[group]}
+                    </p>
+                    <p className="text-sm font-semibold">
+                      {formatEuro(breakdown.byGroup[group])}
+                    </p>
+                  </div>
+                  <dl className="space-y-2">
+                    {groupLines.map((line) => (
+                      <div key={line.key} className="space-y-0.5">
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                          <dt className="text-muted-foreground">{line.label}</dt>
+                          <dd className="shrink-0 font-medium">
+                            {formatEuro(line.amount)}
+                          </dd>
+                        </div>
+                        <p className="text-[11px] leading-4 text-muted-foreground">
+                          {line.note}
+                        </p>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="space-y-1 border-t border-border pt-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Ostuhind</span>
+              <span>{formatEuro(breakdown.purchasePrice)}</span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Sulgemiskulud</span>
+              <span>{formatEuro(breakdown.total)}</span>
+            </div>
+            <div className="flex justify-between gap-3 font-semibold">
+              <span>All-in kokku</span>
+              <span>{formatEuro(breakdown.allInCost)}</span>
+            </div>
+            {breakdown.loanAmount > 0 ? (
+              <p className="pt-1 text-xs text-muted-foreground">
+                Laen sulgemisel: {formatEuro(breakdown.loanAmount)}
+              </p>
+            ) : null}
+          </div>
+
           <p className="text-xs leading-5 text-muted-foreground">
             {breakdown.note}
           </p>

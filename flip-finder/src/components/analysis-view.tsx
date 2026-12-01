@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import {
+  acquisitionCosts,
   buildDealMemo,
   cashflow,
   compareListingToOmi,
@@ -17,7 +18,6 @@ import {
   grossYield,
   materialCostBreakdown,
   monthlyRent,
-  netYield,
   offerPrice,
   paybackYears,
   profitAfterReno,
@@ -25,6 +25,8 @@ import {
   selectedRenoTotal,
   prezzarioForRegion,
   capitalRenoPerM2ForRegion,
+  YIELD_RESERVE,
+  LOAN_LTV,
   OMI_DATA_META,
   DATA_SOURCES,
   ANCE_PREZZARI_HUB,
@@ -78,6 +80,17 @@ export function AnalysisView({
   const [advice, setAdvice] = useState<AdvisorAdvice | null>(null);
   const [adviceProvider, setAdviceProvider] = useState<string | null>(null);
   const [adviceLoading, setAdviceLoading] = useState(false);
+  const [closingTotal, setClosingTotal] = useState<number | null>(null);
+  const [closingAllIn, setClosingAllIn] = useState<number | null>(null);
+  const [closingRatio, setClosingRatio] = useState<number | null>(null);
+  const onClosingChange = useCallback(
+    (total: number, allIn: number, ratio: number) => {
+      setClosingTotal((prev) => (prev === total ? prev : total));
+      setClosingAllIn((prev) => (prev === allIn ? prev : allIn));
+      setClosingRatio((prev) => (prev === ratio ? prev : ratio));
+    },
+    [],
+  );
 
   const regionHint = listing.region || liveBand?.region || undefined;
   const prezzario = useMemo(
@@ -159,8 +172,24 @@ export function AnalysisView({
   const maint = Number(maintenance.replace(",", ".")) || 0;
   const flow = cashflow(rent, maint, loan);
   const afterReno = profitAfterReno(arvValue, offer, renoTotal);
+  const closing = useMemo(
+    () =>
+      acquisitionCosts({
+        purchasePrice: offer,
+        profile: "seconda-casa",
+        includeAgency: true,
+        loanAmount: Math.round(offer * LOAN_LTV),
+        includeForeignExtras: true,
+      }),
+    [offer],
+  );
+  const effectiveClosingRatio = closingRatio ?? closing.totalPct;
   const gross = grossYield(rent, listing.price);
-  const net = netYield(rent, listing.price);
+  const net =
+    listing.price > 0
+      ? (rent * 12 * (1 - YIELD_RESERVE)) /
+        (listing.price * (1 + effectiveClosingRatio))
+      : null;
   const payback = paybackYears(rent, listing.price);
 
   const memo = useMemo(
@@ -605,13 +634,18 @@ export function AnalysisView({
 
       <Separator />
 
-      <PurchaseCostsTool defaultPrice={offer} />
+      <PurchaseCostsTool
+        defaultPrice={offer}
+        defaultLoanPct={70}
+        onBreakdownChange={onClosingChange}
+      />
 
       <Separator />
 
       <CapitalGainsTool
         defaultSalePrice={arvValue}
         defaultPurchasePrice={offer}
+        defaultDocumentedCosts={closingTotal ?? closing.total}
         defaultYears={3}
       />
 
@@ -663,8 +697,12 @@ export function AnalysisView({
           Rahavoog: <strong>{formatEuro(flow, true)}</strong>
         </p>
         <p className="text-xs text-muted-foreground">
-          Rahavoog = üür − spese − laenumakse. Netotootlus arvestab ~10%
-          ostukulusid (imposta di registro + notary).
+          Rahavoog = üür − spese − laenumakse. Netotootlus arvestab sulgemiskulusid{" "}
+          {formatPct(effectiveClosingRatio)}
+          {closingAllIn != null || closing.total > 0
+            ? ` (kokku ${formatEuro(closingTotal ?? closing.total)}, all-in ${formatEuro(closingAllIn ?? closing.allInCost)})`
+            : ""}
+          — vt ülal „Kõik sulgemiskulud“.
         </p>
       </section>
 

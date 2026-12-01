@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   acquisitionCosts,
   estimateCapitalGainsTax,
@@ -31,6 +31,8 @@ export function CapitalGainsTool({
       purchasePrice: defaultPurchasePrice,
       profile: "seconda-casa",
       includeAgency: true,
+      loanAmount: Math.round(defaultPurchasePrice * 0.7),
+      includeForeignExtras: true,
     }).total;
 
   const [sale, setSale] = useState(String(Math.round(defaultSalePrice)));
@@ -41,6 +43,12 @@ export function CapitalGainsTool({
   const [years, setYears] = useState(String(defaultYears));
   const [inherited, setInherited] = useState(false);
   const [mainHome, setMainHome] = useState(false);
+
+  useEffect(() => {
+    if (defaultDocumentedCosts != null && Number.isFinite(defaultDocumentedCosts)) {
+      setCosts(String(Math.round(defaultDocumentedCosts)));
+    }
+  }, [defaultDocumentedCosts]);
 
   const result = useMemo(
     () =>
