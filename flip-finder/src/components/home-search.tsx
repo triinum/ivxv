@@ -297,23 +297,23 @@ export function HomeSearch() {
             <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
-                  title: "OMI hind",
-                  body: "Võrdleme kuulutust piirkonna ametliku vahemikuga.",
+                  title: "Ostukulud",
+                  body: "Registro, notar, maakler + prezzo-valore rendita pealt.",
                   tone: "from-blue-500 to-blue-600 shadow-blue-500/30",
                 },
                 {
-                  title: "Itaalia ohumärgid",
-                  body: "Pööning, GPL, APE, likviidsus — enne pakkumist laua peal.",
+                  title: "Catasto vs m²",
+                  body: "Kuulutuse pind vs planimetria — lahknemised enne pakkumist.",
                   tone: "from-violet-500 to-purple-600 shadow-violet-500/30",
-                },
-                {
-                  title: "Neto & flip",
-                  body: "Tootlus, rahavoog ja hea neto read otsingus üleval.",
-                  tone: "from-emerald-500 to-emerald-600 shadow-emerald-500/30",
                 },
                 {
                   title: "Plusvalenza",
                   body: "26% asendusmaks müügil — pärand / peamine elukoht / 5 a.",
+                  tone: "from-emerald-500 to-emerald-600 shadow-emerald-500/30",
+                },
+                {
+                  title: "Itaalia ohumärgid",
+                  body: "Pööning, GPL, APE, likviidsus — mentori keeles lahti.",
                   tone: "from-rose-500 to-pink-600 shadow-rose-500/30",
                 },
               ].map((card) => (

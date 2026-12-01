@@ -33,8 +33,21 @@ export type AcquisitionBreakdown = {
   /** total / purchasePrice */
   totalPct: number;
   allInCost: number;
+  /** Tax base used for registro (price or prezzo-valore). */
+  taxBase: number;
+  prezzoValoreApplied: boolean;
   note: string;
 };
+
+/** Prezzo-valore cadastral tax base (private residential buyer). */
+export function prezzoValoreBase(
+  cadastralIncome: number,
+  profile: PurchaseProfile,
+): number {
+  const rendita = Math.max(0, cadastralIncome || 0);
+  const mult = profile === "prima-casa" ? 110 : 120;
+  return Math.round(rendita * 1.05 * mult);
+}
 
 export type AcquisitionInput = {
   purchasePrice: number;
@@ -44,6 +57,13 @@ export type AcquisitionInput = {
   agencyPct?: number;
   /** Mortgage principal at closing (0 = cash). */
   loanAmount?: number;
+  /**
+   * Rendita catastale (€/year). When set for private-seller deals, registro
+   * uses prezzo-valore base: rendita × 1.05 × 120 (prima casa × 110).
+   */
+  cadastralIncome?: number;
+  /** Force prezzo-valore when cadastralIncome is set (default true). */
+  usePrezzoValore?: boolean;
 };
 
 const FIXED_PRIVATE_TAX = 50;
@@ -73,8 +93,15 @@ export function acquisitionCosts(input: AcquisitionInput): AcquisitionBreakdown 
   const includeAgency = input.includeAgency ?? true;
   const agencyPct = input.agencyPct ?? AGENCY_DEFAULT_PCT;
   const loanAmount = Math.max(0, input.loanAmount ?? 0);
+  const cadastralIncome = Math.max(0, input.cadastralIncome ?? 0);
+  const wantPrezzoValore =
+    (input.usePrezzoValore ?? true) &&
+    cadastralIncome > 0 &&
+    profile !== "da-costruttore";
 
   const lines: AcquisitionLine[] = [];
+  let taxBase = purchasePrice;
+  let prezzoValoreApplied = false;
 
   if (profile === "da-costruttore") {
     const ivaPct = 0.1; // residential from builder often 10%
@@ -105,7 +132,12 @@ export function acquisitionCosts(input: AcquisitionInput): AcquisitionBreakdown 
     });
   } else {
     const registroPct = profile === "prima-casa" ? 0.02 : 0.09;
-    const registro = Math.round(purchasePrice * registroPct);
+    if (wantPrezzoValore) {
+      taxBase = prezzoValoreBase(cadastralIncome, profile);
+      prezzoValoreApplied = true;
+    }
+    const registroRaw = Math.round(taxBase * registroPct);
+    const registro = Math.max(1_000, registroRaw);
     lines.push({
       key: "registro",
       label:
@@ -113,8 +145,9 @@ export function acquisitionCosts(input: AcquisitionInput): AcquisitionBreakdown 
           ? "Imposta di registro (prima casa, 2%)"
           : "Imposta di registro (seconda casa, 9%)",
       amount: registro,
-      note:
-        "Praktikas võidakse arvestada valore catastale pealt (sageli soodsam); siin hinnang ostuhinnalt.",
+      note: prezzoValoreApplied
+        ? `Prezzo-valore: rendita ${Math.round(cadastralIncome).toLocaleString("et-EE")} € × 1,05 × ${profile === "prima-casa" ? 110 : 120} = ${taxBase.toLocaleString("et-EE")} € (min registro 1 000 €).`
+        : "Hinnang ostuhinnalt. Kui tead rendita catastale, kasuta prezzo-valore — tihti soodsam.",
     });
     lines.push({
       key: "ipotecaria",
@@ -210,8 +243,11 @@ export function acquisitionCosts(input: AcquisitionInput): AcquisitionBreakdown 
     total,
     totalPct: purchasePrice > 0 ? total / purchasePrice : 0,
     allInCost: purchasePrice + total,
-    note:
-      "Itaalia ostukulud (notar, maksud, maakler, laen). Hinnanguline — lõplikud summad kinnitab notaio / pank.",
+    taxBase,
+    prezzoValoreApplied,
+    note: prezzoValoreApplied
+      ? "Itaalia ostukulud prezzo-valore baasil (registro catastale väärtuselt). Hinnanguline — kinnita notariga."
+      : "Itaalia ostukulud (notar, maksud, maakler, laen). Hinnanguline — lõplikud summad kinnitab notaio / pank.",
   };
 }
 

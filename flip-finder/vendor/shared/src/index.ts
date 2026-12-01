@@ -24,4 +24,5 @@ export * from "./listing-score";
 export * from "./italy-flags";
 export * from "./acquisition-costs";
 export * from "./capital-gains";
+export * from "./catasto-check";
 

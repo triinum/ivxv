@@ -47,6 +47,8 @@ import type {
   RenoJob,
 } from "@flip-finder/shared";
 import { CapitalGainsTool } from "@/components/capital-gains-tool";
+import { PurchaseCostsTool } from "@/components/purchase-costs-tool";
+import { CatastoCheckTool } from "@/components/catasto-check-tool";
 
 function listingPortalLabel(url: string): string {
   if (/immobiliare\.it/i.test(url)) return "Immobiliare";
@@ -603,10 +605,23 @@ export function AnalysisView({
 
       <Separator />
 
+      <PurchaseCostsTool defaultPrice={offer} />
+
+      <Separator />
+
       <CapitalGainsTool
         defaultSalePrice={arvValue}
         defaultPurchasePrice={offer}
         defaultYears={3}
+      />
+
+      <Separator />
+
+      <CatastoCheckTool
+        advertisedM2={listing.area}
+        catastoUrl={catastoUrl()}
+        geoportaleUrl={geoLink}
+        wfsBboxUrl={liveMeta.wfsBbox}
       />
 
       <Separator />
