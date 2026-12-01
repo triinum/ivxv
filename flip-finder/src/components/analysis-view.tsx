@@ -319,10 +319,10 @@ export function AnalysisView({
 
       <section className="ff-panel space-y-3 p-5 sm:p-6">
         <h2 className="font-display text-xl font-semibold">
-          Nõuanne lihtsas keeles
+          Mentorina kohvilauas
         </h2>
         {adviceLoading && !advice ? (
-          <p className="text-sm text-muted-foreground">Koostan kokkuvõtet…</p>
+          <p className="text-sm text-muted-foreground">Vaatan su kuulutust…</p>
         ) : advice ? (
           <>
             <p className="text-base font-semibold tracking-tight">
@@ -335,9 +335,14 @@ export function AnalysisView({
               ))}
             </ul>
             <p className="text-sm">
-              <span className="font-medium">Enne pakkumist: </span>
+              <span className="font-medium">Mina sinu asemel: </span>
               {advice.actionable_tip}
             </p>
+            {advice.discussion_prompt ? (
+              <p className="text-sm italic leading-6 text-muted-foreground">
+                {advice.discussion_prompt}
+              </p>
+            ) : null}
             <p className="text-xs text-muted-foreground">
               {adviceProvider === "openai"
                 ? "Kirjutatud OpenAI abil arvutusandmete põhjal."

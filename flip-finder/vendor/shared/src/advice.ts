@@ -2,12 +2,14 @@ import type { DealMemo } from "./deal-memo";
 import type { OmiComparison } from "./omi-bands";
 import type { Listing } from "./types";
 
-/** Human-language advisor card (Estonian). */
+/** Human-language advisor card (Estonian mentor voice). */
 export type AdvisorAdvice = {
   headline: string;
   verdict_explanation: string;
   bullet_points: string[];
   actionable_tip: string;
+  /** Open question that invites the user into the conversation. */
+  discussion_prompt: string;
 };
 
 export type AdviceFacts = {
@@ -89,92 +91,151 @@ export function buildAdviceFacts(input: {
   };
 }
 
-export const ADVISOR_SYSTEM_PROMPT = `Oled Eesti kinnisvaranõustaja, kes aitab osta kinnisvara Itaalias.
-Selgita saadud JSON-andmete põhjal tehingu tasuvust lihtsas eesti keeles.
-Väldi žargooni (ARV, OMI, NOI, p10-p90) või seleta need kohe sulgudes.
-Kirjuta kõik numbrid lahti rahalise mõjuna (nt üür €/m² asemel kuuüür eurodes).
-Ära leiuta uusi numbreid — kasuta ainult antud fakte.
+export const ADVISOR_SYSTEM_PROMPT = `Sa oled kogenud ja sõbralik kinnisvarainvestorist mentor. Sinu eesmärk on arutleda kasutajaga läbi tema leitud kinnisvaraobjektid nii, nagu istuksite koos kohvilaua taga ja vaataksite kuulutust.
+
+Suhtlusstiil ja reeglid:
+1. Ära esita kuivi raporteid ega loetle lihtsalt fakte. Räägi kasutajaga ("Sinu", "Meie", "Vaatasin", "Mulle tundub").
+2. Selgita numbrite tagamaid inimlikult. Selle asemel, et öelda "Netotootlus 2.8% on nõrk", ütle näiteks: "Praeguse üürihinnaga jääb tootlus 2,8% peale, mis on üsna madal – see tähendab, et oma raha tagasi teenimine võtab liiga kaua aega."
+3. Anna tegevusjuhiseid soovitustena: "Mina sinu asemel prooviksin hinda tingida umbes 260 000 € peale" või "Enne kui pakkumise teed, viska kindlasti pilk peale ka katastriandmetele."
+4. Kasuta loomulikku ja ladusat eesti keelt. Väldi toortõlkeid (nagu "segased signaalid" või "go/no-go").
+5. Vorminda numbrid Eesti moodi (koma komakohaks, nt 2,8%, ja tühik tuhandete vahele, nt 60 560 €).
+6. Lõpeta oma mõttekäik alati avatud küsimuse või arutelupunktiga discussion_prompt väljas (nt "Kuidas sulle endale see piirkond tundub?" või "Kas sul on remondimehed juba olemas, et eelarvet täpsustada?").
+
+Andmete reeglid:
+- Ära leiuta uusi numbreid — kasuta ainult antud JSON-fakte.
+- Väldi žargooni (ARV, OMI, NOI) või seleta need kohe sulgudes ühe lihtsa lausega.
+- Kirjuta üür rahalise mõjuna (€/kuus), mitte ainult €/m².
+- verdict väli "go" / "no-go" / "maybe" on sisemine silt: ära korda seda sõnastust kasutajale; ütle oma sõnadega, kas jätkaksid, jätaksid vahele või tingiksid.
+
 Tagasta AINULT JSON (ilma markdownita):
 {
-  "headline": "Lühike kokkuvõttev pealkiri (max 10 sõna)",
-  "verdict_explanation": "2-lauseline selgitus, miks tehing tasub või ei tasu ära",
-  "bullet_points": ["3-4 lihtsat punkti hinna, üüri, rahavoo ja remondi kohta"],
-  "actionable_tip": "Üks konkreetne soovitus enne pakkumise tegemist"
+  "headline": "Lühike soe pealkiri (max 12 sõna), nagu mentor ütleks peale kuulutuse vaatamist",
+  "verdict_explanation": "2–3 lauset Sinu/Meie vormis: miks see tehing sind kõnetab või miks mitte, koos numbrite inimliku seletusega",
+  "bullet_points": ["3–4 vestluslikku punkti hinna, üüri, rahavoo ja remondi kohta"],
+  "actionable_tip": "Üks konkreetne soovitus („Mina sinu asemel…“ / „Enne pakkumist…“)",
+  "discussion_prompt": "Üks avatud küsimus, mis kutsub kasutajat kaasa mõtlema"
 }`;
 
 function euro(n: number): string {
   return `${Math.round(n).toLocaleString("et-EE")} €`;
 }
 
+function pct(n: number): string {
+  return `${n.toLocaleString("et-EE", {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 1,
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
 /**
- * Deterministic Estonian advice when no LLM key is configured.
+ * Deterministic Estonian mentor advice when no LLM key is configured.
  * Same shape as the LLM response — preview always works offline.
  */
 export function buildFallbackAdvice(facts: AdviceFacts): AdvisorAdvice {
   const place = facts.city ?? facts.region;
-  const priceOk =
+  const priceLine =
     facts.vsSale === "below"
-      ? `ostuhind ${euro(facts.priceEur)} tundub ${place} jaoks soodne`
+      ? `Kuulutuse hind ${euro(facts.priceEur)} tundub ${place} jaoks päris soodne`
       : facts.vsSale === "above"
-        ? `ostuhind ${euro(facts.priceEur)} on ${place} tavahinnast kõrgem`
-        : `ostuhind ${euro(facts.priceEur)} jääb ${place} tavavahemikku`;
+        ? `Kuulutuse hind ${euro(facts.priceEur)} on ${place} tavahinnast kõrgem`
+        : `Kuulutuse hind ${euro(facts.priceEur)} jääb ${place} tavavahemikku`;
 
   const flipBad =
     facts.profitAfterRenoEur != null && facts.profitAfterRenoEur < 0;
   const rentOptimistic =
     facts.rentMonthly > facts.marketRentMonthlyMax * 1.15;
+  const yieldWeak =
+    facts.netYieldPct != null && facts.netYieldPct < 4;
+  const yieldOk =
+    facts.netYieldPct != null && facts.netYieldPct >= 6;
 
   let headline: string;
   if (flipBad && facts.needsRenovation) {
-    headline = "Osta võib, suur remont ei tasu ära";
-  } else if (facts.verdict === "go") {
-    headline = "Tehing väärib edasist uurimist";
-  } else if (facts.verdict === "no-go") {
-    headline = "Praegu tehingut ei soovita";
+    headline = "Ostuhind võib sobida, aga suur remont sööb kasumi ära";
+  } else if (facts.verdict === "go" || yieldOk) {
+    headline = "See objekt väärib meie laua peal edasi vaatamist";
+  } else if (facts.verdict === "no-go" || yieldWeak) {
+    headline = "Praegu jätaksin selle kuulutuse rahulikult kõrvale";
   } else {
-    headline = "Tingimuslik — numbrid on segased";
+    headline = "Numbrid ei anna veel selget jah- või ei-vastust";
   }
 
-  const verdict_explanation = flipBad
-    ? `${priceOk.charAt(0).toUpperCase() + priceOk.slice(1)}, aga remont (~${euro(facts.renoTotalEur)}) koos ostuga läheks kallimaks kui pärast remonti müües realistlikult saaks${facts.valueAfterRenoEur != null ? ` (~${euro(facts.valueAfterRenoEur)})` : ""}. ${rentOptimistic ? `Üüriga võib kuus midagi kätte jääda ainult siis, kui üür on päriselt lähedal ${euro(facts.rentMonthly)}-le, mitte ametlikule ${euro(facts.marketRentMonthlyMin)}–${euro(facts.marketRentMonthlyMax)} vahemikule.` : `Üüri eeldusel ${euro(facts.rentMonthly)} kuus jääks pärast laenu kätte umbes ${euro(facts.cashflowMonthly)} kuus.`}`
-    : facts.verdict === "go"
-      ? `${priceOk.charAt(0).toUpperCase() + priceOk.slice(1)} ja tootlus toetab jätkamist. Peamine risk on kinnitada üür, kataster ja remondi tegelik maksumus enne pakkumist.`
-      : facts.verdict === "no-go"
-        ? `${priceOk.charAt(0).toUpperCase() + priceOk.slice(1)}, aga riskid (hind, üür või remont) domineerivad. Jäta vahele või muuda eeldusi oluliselt enne pakkumist.`
-        : `${priceOk.charAt(0).toUpperCase() + priceOk.slice(1)}, aga signaalid on segased. Paranda üüri, remondi ulatust või ostuhinda enne kindlat otsust.`;
+  let verdict_explanation: string;
+  if (flipBad) {
+    verdict_explanation = `Vaatasin su kuulutust: ${priceLine.toLowerCase()}, aga kui paneme juurde remondi (~${euro(facts.renoTotalEur)}), läheks kogukulu kõrgemaks kui pärast remonti müües realistlikult kätte saaks${facts.valueAfterRenoEur != null ? ` (~${euro(facts.valueAfterRenoEur)})` : ""}. See tähendab, et töö ja närvikulu eest ei jääks peaaegu midagi järele.`;
+    if (rentOptimistic) {
+      verdict_explanation += ` Üüriga saaksime midagi kätte ainult siis, kui päriselt saab ${euro(facts.rentMonthly)} kuus — ametlik vahemik on pigem ${euro(facts.marketRentMonthlyMin)}–${euro(facts.marketRentMonthlyMax)}.`;
+    } else {
+      verdict_explanation += ` Kui üürida ${euro(facts.rentMonthly)} kuus, jääks pärast laenu kätte umbes ${euro(facts.cashflowMonthly)} kuus.`;
+    }
+  } else if (facts.verdict === "go" || yieldOk) {
+    verdict_explanation = `${priceLine}, ja tootlus toetab, et me ei paneks seda kohe kõrvale. Peamine risk on kinnitada üür, kataster ja remondi tegelik maksumus enne, kui me midagi kirjalikult pakume.`;
+  } else if (facts.verdict === "no-go" || yieldWeak) {
+    const y =
+      facts.netYieldPct != null
+        ? ` Praeguse üürihinnaga jääb tootlus ${pct(facts.netYieldPct)} peale, mis on üsna madal – see tähendab, et oma raha tagasi teenimine võtab liiga kaua aega.`
+        : "";
+    verdict_explanation = `${priceLine}, aga hind, üür või remont tõmbavad riski üles.${y} Mina sinu asemel jätaksin vahele või tingiksin hinna oluliselt alla enne, kui aega kulutada.`;
+  } else {
+    verdict_explanation = `${priceLine}, aga üür, remont ja ostuhind ei tõmba veel ühes suunas. Enne kindlat otsust tahaksin meil üüri või remondi eeldusi täpsustada – muidu otsustame udus.`;
+  }
 
   const bullets: string[] = [
-    `Kuulutus ${euro(facts.priceEur)} (${facts.areaM2} m²) — mõistlik pakkumine umbes ${euro(facts.offerEur)}. Turuvahemik ${place}s umbes ${facts.marketSaleMin}–${facts.marketSaleMax} €/m².`,
-    `Kasutatud üür ${euro(facts.rentMonthly)} kuus; ametlik vahemik umbes ${euro(facts.marketRentMonthlyMin)}–${euro(facts.marketRentMonthlyMax)} kuus.`,
+    `Sinu kuulutus on ${euro(facts.priceEur)} (${facts.areaM2} m²). Mina prooviksin esimese pakkumisena umbes ${euro(facts.offerEur)} peale — ${place}s liiguvad sarnased müügihinnad umbes ${facts.marketSaleMin.toLocaleString("et-EE")}–${facts.marketSaleMax.toLocaleString("et-EE")} €/m².`,
+    `Arvestame üüri ${euro(facts.rentMonthly)} kuus; sarnaste korterite ametlik vahemik on umbes ${euro(facts.marketRentMonthlyMin)}–${euro(facts.marketRentMonthlyMax)}. Kui päris üür jääb alla selle, muutub ka rahavoog kohe pehmemaks.`,
   ];
 
   if (facts.netYieldPct != null) {
+    const tone =
+      facts.netYieldPct >= 6
+        ? "see on juba tase, millega ma tahaksin edasi minna"
+        : facts.netYieldPct >= 4
+          ? "see on keskmine — peab veel tingima või üüri kinnitama"
+          : "see on nõrk ja oma raha tagasiteenimine venib";
     bullets.push(
-      `Pärast tüüpilisi kulusid jääks tootlus paberil umbes ${facts.netYieldPct}% aastas; pärast laenu rahavoog umbes ${euro(facts.cashflowMonthly)} kuus.`,
+      `Pärast tüüpilisi kulusid jääks tootlus paberil umbes ${pct(facts.netYieldPct)} aastas (${tone}); pärast laenu jääks kätte umbes ${euro(facts.cashflowMonthly)} kuus.`,
     );
   }
 
   if (facts.renoTotalEur > 0) {
     if (flipBad && facts.profitAfterRenoEur != null) {
       bullets.push(
-        `Remont ~${euro(facts.renoTotalEur)} — edasimüügil jääks umbes ${euro(Math.abs(facts.profitAfterRenoEur))} miinusesse.`,
+        `Remont ~${euro(facts.renoTotalEur)} — edasimüügil jääksime umbes ${euro(Math.abs(facts.profitAfterRenoEur))} miinusesse. See on koht, kus ma peatuksin.`,
       );
     } else if (facts.profitAfterRenoEur != null && facts.profitAfterRenoEur > 0) {
       bullets.push(
-        `Remont ~${euro(facts.renoTotalEur)}; pärast remonti jääks puhvrit umbes ${euro(facts.profitAfterRenoEur)}.`,
+        `Remont ~${euro(facts.renoTotalEur)}; pärast tööd jääks puhvrit umbes ${euro(facts.profitAfterRenoEur)}. See on ok ainult siis, kui eelarve päriselt peab.`,
       );
     } else {
-      bullets.push(`Arvestatud remondi eelarve umbes ${euro(facts.renoTotalEur)}.`);
+      bullets.push(
+        `Arvestasin remondiks umbes ${euro(facts.renoTotalEur)} — enne pakkumist tahaksin selle kohalike meistritega üle käia.`,
+      );
     }
+  }
+
+  const actionable_tip = flipBad
+    ? `Mina sinu asemel ei teeks veel pakkumist. Kõigepealt küsi 2–3 kohalikku remondipakkumist ja kontrolli, mis üüri sarnased korterid ${place}s päriselt saavad — alles siis saame otsustada, kas tingida või loobuda.`
+    : facts.vsSale === "above"
+      ? `Mina sinu asemel prooviksin hinda tingida umbes ${euro(facts.offerEur)} peale ja enne seda vaataksin katastriandmed (Catasto) ning kinnistusraamatu (Conservatoria) üle.`
+      : `Enne kui pakkumise teed, viska kindlasti pilk peale katastriandmetele (Catasto), kinnistusraamatule (Conservatoria) ja kinnita üür kohalike kuulutustega.`;
+
+  let discussion_prompt: string;
+  if (facts.needsRenovation || facts.renoTotalEur > 0) {
+    discussion_prompt =
+      "Kas sul on remondimehed juba olemas, et eelarvet täpsustada — või tahame kõigepealt ainult üüri ja piirkonda paika saada?";
+  } else if (yieldWeak) {
+    discussion_prompt =
+      "Kas sa näed siin pigem pikaajalist üüri või tahaksid tingida hinna alla, et tootlus jälle mõistlikuks muutuks?";
+  } else {
+    discussion_prompt = `Kuidas sulle endale ${place} tundub — kas sa juba tead piirkonda või tahame koos naabruskonna üürituru üle käia?`;
   }
 
   return {
     headline,
     verdict_explanation,
     bullet_points: bullets.slice(0, 4),
-    actionable_tip: flipBad
-      ? "Enne pakkumist küsi 2–3 kohalikku remondipakkumist ja kontrolli, mis üüri sarnased korterid samas linnas päriselt saavad."
-      : "Enne pakkumist kontrolli katastrit (Catasto), kinnistusraamatut (Conservatoria) ja kinnita üür kohalike kuulutustega.",
+    actionable_tip,
+    discussion_prompt,
   };
 }
 
@@ -197,11 +258,17 @@ export function parseAdvisorAdvice(raw: string): AdvisorAdvice | null {
       .filter((b): b is string => typeof b === "string" && b.trim().length > 0)
       .slice(0, 4);
     if (bullets.length < 2) return null;
+    const discussion =
+      typeof obj.discussion_prompt === "string" &&
+      obj.discussion_prompt.trim().length > 0
+        ? obj.discussion_prompt.trim().slice(0, 280)
+        : "Kuidas sulle endale need numbrid tunduvad — kas tahame tingida, üüri kontrollida või objekti kõrvale jätta?";
     return {
-      headline: obj.headline.trim().slice(0, 120),
-      verdict_explanation: obj.verdict_explanation.trim().slice(0, 800),
+      headline: obj.headline.trim().slice(0, 140),
+      verdict_explanation: obj.verdict_explanation.trim().slice(0, 900),
       bullet_points: bullets,
-      actionable_tip: obj.actionable_tip.trim().slice(0, 400),
+      actionable_tip: obj.actionable_tip.trim().slice(0, 450),
+      discussion_prompt: discussion,
     };
   } catch {
     return null;
