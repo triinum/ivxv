@@ -1,8 +1,14 @@
 /**
  * DIY material cost template inspired by Italian renovation breakdowns
  * (shell / MEP / finishes / fixtures). Reference: ~70 m² villa gut remodel,
- * materials only — no contractor labour.
+ * materials only — no contractor labour. Scaled by listing m² and optional
+ * regional Prezzario Regionale cost index.
  */
+
+import {
+  materialScaleForRegion,
+  prezzarioForRegion,
+} from "./prezzari-regionali";
 
 export const MATERIAL_REF_AREA_M2 = 70;
 
@@ -10,9 +16,9 @@ export type MaterialLine = {
   id: string;
   title: string;
   detail: string;
-  /** Cost at MATERIAL_REF_AREA_M2. */
+  /** Cost at MATERIAL_REF_AREA_M2 before regional index. */
   baseAmount: number;
-  /** Scaled to the listing area. */
+  /** Scaled to the listing area (+ region). */
   amount: number;
 };
 
@@ -27,9 +33,12 @@ export type MaterialBreakdown = {
   referenceArea: number;
   area: number;
   scale: number;
+  region?: string;
+  regionIndex: number;
   categories: MaterialCategory[];
   total: number;
   note: string;
+  prezzarioUrl?: string;
 };
 
 type LineDef = {
@@ -141,7 +150,8 @@ const TEMPLATE: CategoryDef[] = [
       {
         id: "outdoor",
         title: "Õueala / aed (valikuline)",
-        detail: "Basseini või aia algkomplekt, servad, muld — maapiirkonna objektidele",
+        detail:
+          "Basseini või aia algkomplekt, servad, muld — maapiirkonna objektidele",
         baseAmount: 1650,
       },
     ],
@@ -152,10 +162,16 @@ function roundEuro(n: number): number {
   return Math.round(n / 10) * 10;
 }
 
-export function materialCostBreakdown(area: number): MaterialBreakdown {
+export function materialCostBreakdown(
+  area: number,
+  region?: string | null,
+): MaterialBreakdown {
   const safeArea =
     Number.isFinite(area) && area > 0 ? area : MATERIAL_REF_AREA_M2;
-  const scale = safeArea / MATERIAL_REF_AREA_M2;
+  const areaScale = safeArea / MATERIAL_REF_AREA_M2;
+  const regionIndex = materialScaleForRegion(region);
+  const scale = areaScale * regionIndex;
+  const prezzario = prezzarioForRegion(region);
 
   const categories: MaterialCategory[] = TEMPLATE.map((cat) => {
     const lines: MaterialLine[] = cat.lines.map((line) => ({
@@ -176,13 +192,18 @@ export function materialCostBreakdown(area: number): MaterialBreakdown {
     referenceArea: MATERIAL_REF_AREA_M2,
     area: safeArea,
     scale,
+    region: prezzario.region !== "Italia" ? prezzario.region : undefined,
+    regionIndex,
     categories,
     total,
-    note:
-      "DIY materjalide hinnang Itaalia täisremondi mallil (ilma tööjõuta). Skaleeritud objekti m² järgi; kohanda ridu vastavalt seisukorrale.",
+    prezzarioUrl: prezzario.portalUrl,
+    note: `DIY materjalid (ilma tööjõuta), skaleeritud m² ja ${prezzario.region} Prezzario Regionale koefitsiendiga ×${regionIndex.toLocaleString("et-EE", { maximumFractionDigits: 2 })}. ${prezzario.note}`,
   };
 }
 
-export function materialBreakdownTotal(area: number): number {
-  return materialCostBreakdown(area).total;
+export function materialBreakdownTotal(
+  area: number,
+  region?: string | null,
+): number {
+  return materialCostBreakdown(area, region).total;
 }

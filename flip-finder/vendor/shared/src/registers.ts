@@ -62,6 +62,9 @@ export const DATA_SOURCES = {
   omiDataset: "https://github.com/dedoitalia/omi-data",
   zornadeOmi: "https://app.zornade.com/api/quotazioni-omi/",
   catastoWfsDocs: CATASTO_WFS_DOCS_URL,
+  prezzariAnce: "https://ance.it/prezzari-regionali/",
+  bonusRistrutturazioni:
+    "https://www.agenziaentrate.gov.it/portale/web/guest/schede/agevolazioni/detrazione-recupero-ediliz/scheda-info-detrazione-recupero-ediliz",
   idealista: "https://www.idealista.it/",
   immobiliare: "https://www.immobiliare.it/",
 } as const;

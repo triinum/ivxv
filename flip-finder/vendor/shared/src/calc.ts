@@ -1,7 +1,11 @@
 import type { Listing, RenoJob } from "./types";
+import { capitalRenoPerM2ForRegion } from "./prezzari-regionali";
 
 export const OFFER_RATIO = 0.9;
-/** Full gut renovation (ristrutturazione completa), urban Italy average. */
+/**
+ * Full gut renovation (ristrutturazione completa) baseline €/m² before
+ * regional Prezzario Regionale scaling. Prefer capitalRenoPerM2ForRegion().
+ */
 export const CAPITAL_RENO_PER_M2 = 900;
 export const LOAN_LTV = 0.7;
 export const LOAN_RATE = 0.04;
@@ -65,31 +69,36 @@ export function cashflow(
   return rent - maintenance - loanPayment;
 }
 
-export function defaultRenoJobs(area: number): RenoJob[] {
+export function defaultRenoJobs(
+  area: number,
+  region?: string | null,
+): RenoJob[] {
+  const perM2 = capitalRenoPerM2ForRegion(region);
+  const regionIndex = perM2 / CAPITAL_RENO_PER_M2;
   return [
     {
       key: "ristrutturazione",
       label: "Ristrutturazione completa",
       enabled: true,
-      amount: area * CAPITAL_RENO_PER_M2,
+      amount: Math.round(area * perM2),
     },
     {
       key: "bagno",
       label: "Bagno",
       enabled: false,
-      amount: 12000,
+      amount: Math.round(12000 * regionIndex),
     },
     {
       key: "cucina",
       label: "Cucina",
       enabled: false,
-      amount: 10000,
+      amount: Math.round(10000 * regionIndex),
     },
     {
       key: "impianti",
       label: "Impianti (elettrico / idraulico)",
       enabled: false,
-      amount: 15000,
+      amount: Math.round(15000 * regionIndex),
     },
   ];
 }
@@ -118,6 +127,6 @@ export function analysisBase(listing: Listing, rentPerM2: number) {
     gross: grossYield(rent, listing.price),
     net: netYield(rent, listing.price),
     payback: paybackYears(rent, listing.price),
-    reno: defaultRenoJobs(listing.area),
+    reno: defaultRenoJobs(listing.area, listing.region),
   };
 }

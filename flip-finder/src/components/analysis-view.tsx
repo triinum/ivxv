@@ -23,8 +23,12 @@ import {
   profitAfterReno,
   profitIfArv,
   selectedRenoTotal,
+  prezzarioForRegion,
+  capitalRenoPerM2ForRegion,
   OMI_DATA_META,
   DATA_SOURCES,
+  ANCE_PREZZARI_HUB,
+  BONUS_RISTRUTTURAZIONI_INFO,
   catastoWfsCapabilitiesUrl,
   catastoWmsCapabilitiesUrl,
   CATASTO_WFS_DOCS_URL,
@@ -58,8 +62,10 @@ export function AnalysisView({
 }) {
   const [arvOverride, setArvOverride] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState("0");
-  const [jobs, setJobs] = useState<RenoJob[]>(() => defaultRenoJobs(listing.area));
   const [liveBand, setLiveBand] = useState<OmiBand | null>(null);
+  const [jobs, setJobs] = useState<RenoJob[]>(() =>
+    defaultRenoJobs(listing.area, listing.region),
+  );
   const [liveMeta, setLiveMeta] = useState<{
     zornadeConfigured: boolean;
     parcelId?: number;
@@ -70,9 +76,19 @@ export function AnalysisView({
   const [adviceProvider, setAdviceProvider] = useState<string | null>(null);
   const [adviceLoading, setAdviceLoading] = useState(false);
 
+  const regionHint = listing.region || liveBand?.region || undefined;
+  const prezzario = useMemo(
+    () => prezzarioForRegion(regionHint),
+    [regionHint],
+  );
+  const renoPerM2 = useMemo(
+    () => capitalRenoPerM2ForRegion(regionHint),
+    [regionHint],
+  );
+
   const materials = useMemo(
-    () => materialCostBreakdown(listing.area),
-    [listing.area],
+    () => materialCostBreakdown(listing.area, regionHint),
+    [listing.area, regionHint],
   );
 
   useEffect(() => {
@@ -468,6 +484,11 @@ export function AnalysisView({
             Idealista / Immobiliare alertid e-posti suunamise või kleepimise
             kaudu (portaali HTML-i ei kraabita).
           </li>
+          <li>
+            <span className="text-foreground">Prezzari Regionali</span> —
+            piirkondlikud ehitustööde/materjalide piirhinnad eelarve
+            skaleerimiseks ja Bonus Ristrutturazioni kontekstiks.
+          </li>
         </ol>
         <div className="flex flex-col gap-2 text-sm">
           <a href={DATA_SOURCES.idealista} target="_blank" rel="noreferrer" className="underline underline-offset-4">
@@ -475,6 +496,9 @@ export function AnalysisView({
           </a>
           <a href={DATA_SOURCES.immobiliare} target="_blank" rel="noreferrer" className="underline underline-offset-4">
             Immobiliare.it
+          </a>
+          <a href={DATA_SOURCES.prezzariAnce} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            Prezzari regionali (ANCE)
           </a>
         </div>
         <p className="text-xs text-muted-foreground">{OMI_DATA_META.attribution}</p>
@@ -564,12 +588,70 @@ export function AnalysisView({
 
       <Separator />
 
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">
+          Piirkondlikud hinnakirjad (Prezzari Regionali)
+        </h2>
+        <p className="text-sm text-muted-foreground">{prezzario.note}</p>
+        <dl className="space-y-2 text-sm">
+          <Row label="Regioon" value={prezzario.region} />
+          <Row
+            label="Kulukoefitsient"
+            value={`×${prezzario.costIndex.toLocaleString("et-EE", { maximumFractionDigits: 2 })}`}
+          />
+          <Row
+            label="Täisremont (töö+materjal)"
+            value={`~${prezzario.fullRenoPerM2.toLocaleString("et-EE")} €/m²`}
+          />
+          <Row
+            label="Ainult materjalid (DIY)"
+            value={`~${prezzario.materialsPerM2.toLocaleString("et-EE")} €/m²`}
+          />
+        </dl>
+        <div className="flex flex-col gap-2 text-sm">
+          <a
+            href={prezzario.portalUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Ava {prezzario.region} Prezzario Regionale
+          </a>
+          <a
+            href={ANCE_PREZZARI_HUB}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Kõik regioonid (ANCE kataloog)
+          </a>
+          <a
+            href={BONUS_RISTRUTTURAZIONI_INFO}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Bonus Ristrutturazioni (Agenzia delle Entrate)
+          </a>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Prezzario Regionale delle Opere Pubbliche on ametlik piirhindade
+          andmebaas eelarvete ja riiklike remonditoetuste jaoks — Flip Finder
+          skaleerib sellega remondi-/materjalimalle, mitte ei asenda arvutust
+          üksikute prezzario ridadega.
+        </p>
+      </section>
+
+      <Separator />
+
       <section className="space-y-4">
         <h2 className="text-lg font-medium">Materjalide eelarve (DIY)</h2>
         <p className="text-sm text-muted-foreground">{materials.note}</p>
         <p className="text-xs text-muted-foreground">
           Mall {materials.referenceArea} m² → skaleeritud {formatArea(materials.area)}{" "}
-          (×{materials.scale.toLocaleString("et-EE", { maximumFractionDigits: 2 })}).
+          ja {prezzario.region} hinnakirjaga (×
+          {materials.scale.toLocaleString("et-EE", { maximumFractionDigits: 2 })}
+          ).
         </p>
         <div className="space-y-5">
           {materials.categories.map((cat) => (
@@ -641,11 +723,13 @@ export function AnalysisView({
                 ) : null}
                 {job.key === "ristrutturazione" ? (
                   <p className="text-xs text-muted-foreground">
-                    Vaikimisi eluruumi pind × 900 €/m² (Itaalia täisremont).
+                    Vaikimisi {formatArea(listing.area)} × {renoPerM2} €/m² (
+                    {prezzario.region} Prezzario-stiilis täisremont).
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Ei korrutata kogu põrandapinnaga.
+                    Ei korrutata kogu põrandapinnaga; skaleeritud piirkonna
+                    hinnakirjaga.
                   </p>
                 )}
               </div>

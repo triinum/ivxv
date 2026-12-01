@@ -15,6 +15,7 @@ export * from "./registers";
 export * from "./regions";
 export * from "./seed-emails";
 export * from "./material-costs";
+export * from "./prezzari-regionali";
 export * from "./omi-bands";
 export * from "./deal-memo";
 export * from "./zornade";
