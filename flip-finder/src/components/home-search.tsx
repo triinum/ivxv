@@ -174,6 +174,12 @@ export function HomeSearch() {
             </div>
             <div className="flex items-center gap-3 text-sm">
               <Link
+                href="/otsi"
+                className="text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
+              >
+                Tasuta otsing
+              </Link>
+              <Link
                 href="/postkast"
                 className="text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
               >
@@ -288,6 +294,16 @@ export function HomeSearch() {
                 >
                   Kleebi kuulutuse tekst
                 </Button>
+                <Link
+                  href="/otsi"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    size: "lg",
+                    className: "h-12 rounded-xl px-4",
+                  })}
+                >
+                  Tasuta OMI / Catasto
+                </Link>
               </div>
               <p className="text-center text-xs text-muted-foreground sm:text-left">
                 OMI open data · Catasto lingid · plusvalenza 26% · mentori jutt
