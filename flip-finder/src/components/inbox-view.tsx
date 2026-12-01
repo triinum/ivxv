@@ -128,22 +128,24 @@ export function InboxView() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col gap-8 px-5 py-10 sm:py-16">
+    <div className="ff-shell ff-rise flex min-h-full w-full max-w-3xl flex-col gap-8 py-10 sm:py-14">
       <p>
         <Link
           href="/"
-          className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           ← Tagasi
         </Link>
       </p>
 
-      <header className="space-y-3">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Postkast
+      <header className="ff-panel space-y-3 p-5 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Flip Finder · Postkast
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight">E-kirjad</h1>
-        <p className="max-w-xl text-sm leading-6 text-muted-foreground">
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          E-kirjad
+        </h1>
+        <p className="max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
           Sea Idealista / Immobiliare alert alltoodud aadressile. Flip Finder
           loeb postkastist uued teated ja parsib kuulutused.
         </p>

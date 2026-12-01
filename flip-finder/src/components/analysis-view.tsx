@@ -250,17 +250,32 @@ export function AnalysisView({
     );
   }
 
+  const verdictTone =
+    memo.verdict === "go"
+      ? "bg-[color-mix(in_srgb,var(--go)_12%,white)] text-[var(--go)]"
+      : memo.verdict === "no-go"
+        ? "bg-destructive/10 text-destructive"
+        : "bg-[color-mix(in_srgb,var(--warn)_12%,white)] text-[var(--warn)]";
+
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-10 px-5 py-10 sm:py-16">
+    <div className="ff-shell ff-rise flex min-h-full w-full max-w-3xl flex-col gap-8 py-10 sm:py-14">
       <p>
-        <Link href="/" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+        <Link
+          href="/"
+          className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
           ← Tagasi
         </Link>
       </p>
 
-      <section className="space-y-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{listing.address}</h1>
-        <p className="text-muted-foreground">
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Flip Finder · {omi.band.region}
+        </p>
+        <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+          {listing.address}
+        </h1>
+        <p className="text-base text-muted-foreground">
           {formatEuro(listing.price)} · {formatRooms(listing.rooms)} ·{" "}
           {formatArea(listing.area)}
         </p>
@@ -268,7 +283,7 @@ export function AnalysisView({
           href={listing.listingUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-block text-sm underline underline-offset-4"
+          className="inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           Ava {listingPortalLabel(listing.listingUrl)}
         </a>
@@ -278,11 +293,18 @@ export function AnalysisView({
         </p>
       </section>
 
-      <Separator />
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">Go / no-go</h2>
-        <p className="text-base font-semibold tracking-tight">{memo.title}</p>
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-xl font-semibold">Go / no-go</h2>
+          <span
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
+          >
+            {memo.verdict}
+          </span>
+        </div>
+        <p className="font-display text-lg font-semibold tracking-tight">
+          {memo.title}
+        </p>
         <p className="text-sm text-muted-foreground">
           Skoor {memo.score}/100 · {memo.summary}
         </p>
@@ -295,8 +317,10 @@ export function AnalysisView({
 
       <Separator />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">Nõuanne lihtsas keeles</h2>
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
+        <h2 className="font-display text-xl font-semibold">
+          Nõuanne lihtsas keeles
+        </h2>
         {adviceLoading && !advice ? (
           <p className="text-sm text-muted-foreground">Koostan kokkuvõtet…</p>
         ) : advice ? (

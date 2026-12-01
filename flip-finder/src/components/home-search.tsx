@@ -143,128 +143,156 @@ export function HomeSearch() {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-xl flex-col px-5 py-16 sm:py-28">
-      <header className="space-y-3">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
-          Italia
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Flip Finder
-        </h1>
-        <p className="max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-          Kirjuta, mida otsid — või kleebi Idealista / Immobiliare kuulutuse
-          tekst ja saa kohe analüüs.
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Eelvaade kasutab näidiskirju (Abruzzo, Milano, Sicilia jt).
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
-          <button
-            type="button"
-            className="text-sm underline underline-offset-4"
-            onClick={() => {
-              setPasteError(null);
-              setPasteOpen(true);
-            }}
-          >
-            Kleebi kuulutuse tekst
-          </button>
-          <Link
-            href="/postkast"
-            className="text-sm underline underline-offset-4"
-          >
-            Suuna alertid postkasti
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-full">
+      {/* Full-bleed hero — DealMachine-style product search */}
+      <section className="relative isolate min-h-[100svh] overflow-hidden">
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-20 bg-cover bg-center"
+          style={{
+            backgroundImage:
+              "url(https://images.unsplash.com/photo-1523906834658-6e24ef2386f9?auto=format&fit=crop&w=2400&q=80)",
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b1220]/75 via-[#0b1220]/55 to-[#f4f6f9]"
+        />
 
-      <form
-        className="mt-10 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <div className="space-y-2">
-          <Label htmlFor="wish">Mida otsid?</Label>
-          <Textarea
-            id="wish"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={PLACEHOLDER}
-            rows={3}
-            className="resize-none text-base"
-          />
-          {query.trim() && chips.length > 0 ? (
-            <ul className="flex flex-wrap gap-2 pt-1">
-              {chips.map((chip) => (
-                <li
-                  key={chip}
-                  className="rounded-md bg-muted px-2.5 py-1 text-xs text-muted-foreground"
-                >
-                  {chip}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Näide: asukoht + odav + renoveerida — parameetrid tuvastatakse
-              automaatselt.
+        <div className="ff-shell flex min-h-[100svh] flex-col pb-16 pt-8 sm:pt-10">
+          <nav className="ff-fade-in flex items-center justify-between gap-4 text-white">
+            <p className="font-display text-lg font-semibold tracking-tight sm:text-xl">
+              Flip Finder
             </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              type="button"
-              className="max-w-full truncate rounded-md border px-2.5 py-1 text-left text-xs text-muted-foreground hover:border-foreground/40 hover:text-foreground"
-              onClick={() => submit(ex)}
+            <Link
+              href="/postkast"
+              className="text-sm text-white/80 underline-offset-4 transition hover:text-white hover:underline"
             >
-              {ex}
-            </button>
-          ))}
+              Postkast
+            </Link>
+          </nav>
+
+          <div className="ff-rise mx-auto mt-16 flex w-full max-w-2xl flex-1 flex-col justify-center gap-8 sm:mt-20">
+            <header className="space-y-4 text-center text-white">
+              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/70">
+                Italia
+              </p>
+              <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
+                Flip Finder
+              </h1>
+              <p className="mx-auto max-w-lg text-base leading-7 text-white/85 sm:text-lg">
+                Kirjelda tehingut lihtsas keeles — või kleebi Idealista
+                kuulutus ja saa kohe go/no-go analüüs.
+              </p>
+            </header>
+
+            <form
+              className="ff-panel space-y-4 p-4 sm:p-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              <div className="space-y-2">
+                <Label htmlFor="wish" className="text-foreground">
+                  Mida otsid?
+                </Label>
+                <Textarea
+                  id="wish"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  placeholder={PLACEHOLDER}
+                  rows={3}
+                  className="min-h-[96px] resize-none border-border bg-white text-base text-foreground"
+                />
+                {query.trim() && chips.length > 0 ? (
+                  <ul className="flex flex-wrap gap-2 pt-1">
+                    {chips.map((chip) => (
+                      <li
+                        key={chip}
+                        className="rounded-md bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
+                      >
+                        {chip}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Nt asukoht + odav + renoveerida — filtrid tuvastatakse
+                    automaatselt.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    className="max-w-full truncate rounded-md border border-border bg-white px-2.5 py-1.5 text-left text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+                    onClick={() => submit(ex)}
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="h-11 px-5 text-sm font-semibold"
+                  disabled={loading || !query.trim()}
+                >
+                  {loading ? "Otsin…" : "Otsi kuulutusi"}
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="h-11 border-border bg-white px-5"
+                  onClick={() => {
+                    setPasteError(null);
+                    setPasteOpen(true);
+                  }}
+                >
+                  Kleebi kuulutuse tekst
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" size="lg" disabled={loading || !query.trim()}>
-            Otsi kuulutusi
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            onClick={() => {
-              setPasteError(null);
-              setPasteOpen(true);
-            }}
-          >
-            Kleebi kuulutuse tekst
-          </Button>
-        </div>
-      </form>
+      </section>
 
       {submitted ? (
-        <section className="mt-12 space-y-6">
-          {wish ? (
-            <p className="text-sm text-muted-foreground">
-              Filtreerin:{" "}
-              <span className="text-foreground">
-                {wishSummary(wish).join(" · ") || wish.raw}
-              </span>
-            </p>
-          ) : null}
+        <section className="ff-shell ff-rise -mt-8 space-y-6 pb-20">
+          <div className="ff-panel space-y-5 p-5 sm:p-6">
+            {wish ? (
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="font-display text-xl font-semibold tracking-tight">
+                    Tulemused
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Filtreerin:{" "}
+                    <span className="font-medium text-foreground">
+                      {wishSummary(wish).join(" · ") || wish.raw}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  onClick={() => setShowFilters((v) => !v)}
+                >
+                  Täpsusta parameetreid
+                </button>
+              </div>
+            ) : null}
 
-          <div>
-            <button
-              type="button"
-              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-              onClick={() => setShowFilters((v) => !v)}
-            >
-              Täpsusta parameetreid
-            </button>
             {showFilters ? (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-4">
                 <FilterField
                   label="Piirkond"
                   value={wish?.region ?? wish?.location ?? ""}
@@ -352,96 +380,103 @@ export function HomeSearch() {
                 </div>
               </div>
             ) : null}
+
+            {loading ? (
+              <p className="text-sm text-muted-foreground">Otsin postkastist…</p>
+            ) : null}
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {!loading && !error && listings.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Postkastis ei ole selle sooviga kuulutusi. Proovi teist
+                piirkonda, kleebi kuulutus või ava postkast.
+              </p>
+            ) : null}
+
+            {!loading && listings.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+                      <th className="py-3 pr-3 font-semibold">Aadress</th>
+                      <th className="py-3 pr-3 font-semibold">Hind</th>
+                      <th className="py-3 pr-3 font-semibold">Toad</th>
+                      <th className="py-3 pr-3 font-semibold">Pindala</th>
+                      <th className="py-3 pr-3 font-semibold">Portaal</th>
+                      <th className="py-3 font-semibold" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {listings.map((listing) => {
+                      const rent = wish?.rentPerM2 ?? 0;
+                      const href = `/objekt/${listing.id}?rent=${encodeURIComponent(String(rent))}`;
+                      return (
+                        <tr
+                          key={listing.id}
+                          className="border-b border-border/70 transition hover:bg-secondary/40 last:border-0"
+                        >
+                          <td className="py-3.5 pr-3 font-medium">
+                            <span>{listing.address}</span>
+                            {listing.needsRenovation ? (
+                              <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                                da ristrutturare
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="py-3.5 pr-3 whitespace-nowrap tabular-nums">
+                            {formatEuro(listing.price)}
+                          </td>
+                          <td className="py-3.5 pr-3">
+                            {formatRooms(listing.rooms)}
+                          </td>
+                          <td className="py-3.5 pr-3 whitespace-nowrap">
+                            {formatArea(listing.area)}
+                          </td>
+                          <td className="py-3.5 pr-3">
+                            <a
+                              href={listing.listingUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                              {listingPortalLabel(listing.listingUrl)}
+                            </a>
+                          </td>
+                          <td className="py-3.5 text-right">
+                            <Link
+                              href={href}
+                              className={buttonVariants({ size: "sm" })}
+                            >
+                              Analüüsi
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => {
+                setPasteError(null);
+                setPasteOpen(true);
+              }}
+            >
+              Kleebi kuulutuse tekst
+            </button>
           </div>
-
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Otsin postkastist…</p>
-          ) : null}
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          {!loading && !error && listings.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Postkastis ei ole selle sooviga kuulutusi. Proovi teist
-              piirkonda või ava postkast.
-            </p>
-          ) : null}
-
-          {!loading && listings.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Aadress</th>
-                    <th className="py-2 pr-3 font-medium">Hind</th>
-                    <th className="py-2 pr-3 font-medium">Toad</th>
-                    <th className="py-2 pr-3 font-medium">Pindala</th>
-                    <th className="py-2 pr-3 font-medium">Portaal</th>
-                    <th className="py-2 font-medium" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {listings.map((listing) => {
-                    const rent = wish?.rentPerM2 ?? 0;
-                    const href = `/objekt/${listing.id}?rent=${encodeURIComponent(String(rent))}`;
-                    return (
-                      <tr key={listing.id} className="border-b last:border-0">
-                        <td className="py-3 pr-3 font-medium">
-                          <span>{listing.address}</span>
-                          {listing.needsRenovation ? (
-                            <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                              da ristrutturare
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="py-3 pr-3 whitespace-nowrap">
-                          {formatEuro(listing.price)}
-                        </td>
-                        <td className="py-3 pr-3">{formatRooms(listing.rooms)}</td>
-                        <td className="py-3 pr-3 whitespace-nowrap">
-                          {formatArea(listing.area)}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <a
-                            href={listing.listingUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline underline-offset-4"
-                          >
-                            {listingPortalLabel(listing.listingUrl)}
-                          </a>
-                        </td>
-                        <td className="py-3 text-right">
-                          <Link
-                            href={href}
-                            className={buttonVariants({ size: "sm" })}
-                          >
-                            Arvuta see
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-            onClick={() => {
-              setPasteError(null);
-              setPasteOpen(true);
-            }}
-          >
-            Kleebi kuulutuse tekst
-          </button>
         </section>
       ) : null}
 
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Kleebi kuulutuse tekst</DialogTitle>
+            <DialogTitle className="font-display text-lg">
+              Kleebi kuulutuse tekst
+            </DialogTitle>
             <DialogDescription>
               Kopeeri Idealista / Immobiliare kuulutusest tekst ja URL — ilma
               e-posti suunamiseta.
@@ -469,6 +504,7 @@ export function HomeSearch() {
           ) : null}
           <Button
             type="button"
+            className="h-10 font-semibold"
             disabled={pasteBusy || !pasteText.trim()}
             onClick={() => void pasteListingText()}
           >
