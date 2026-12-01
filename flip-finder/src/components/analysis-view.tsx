@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,11 @@ import {
   profitAfterReno,
   profitIfArv,
   selectedRenoTotal,
+  OMI_DATA_META,
+  DATA_SOURCES,
+  catastoWfsCapabilitiesUrl,
+  catastoWmsCapabilitiesUrl,
+  CATASTO_WFS_DOCS_URL,
 } from "@flip-finder/shared";
 import { formatArea, formatEuro, formatPct, formatRooms } from "@flip-finder/shared";
 import {
@@ -31,7 +36,7 @@ import {
   geoportaleCatastoUrl,
 } from "@flip-finder/shared";
 import { Button } from "@/components/ui/button";
-import type { Listing, RenoJob } from "@flip-finder/shared";
+import type { Listing, OmiBand, RenoJob } from "@flip-finder/shared";
 
 function listingPortalLabel(url: string): string {
   if (/immobiliare\.it/i.test(url)) return "Immobiliare";
@@ -49,23 +54,63 @@ export function AnalysisView({
   const [arvOverride, setArvOverride] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState("0");
   const [jobs, setJobs] = useState<RenoJob[]>(() => defaultRenoJobs(listing.area));
+  const [liveBand, setLiveBand] = useState<OmiBand | null>(null);
+  const [liveMeta, setLiveMeta] = useState<{
+    zornadeConfigured: boolean;
+    parcelId?: number;
+    zone?: string;
+    wfsBbox?: string | null;
+  }>({ zornadeConfigured: false });
 
   const materials = useMemo(
     () => materialCostBreakdown(listing.area),
     [listing.area],
   );
 
+  useEffect(() => {
+    const params = new URLSearchParams({
+      address: listing.address,
+      city: listing.city,
+      price: String(listing.price),
+      area: String(listing.area),
+    });
+    if (listing.region) params.set("region", listing.region);
+    let cancelled = false;
+    fetch(`/api/omi/lookup?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setLiveMeta({
+          zornadeConfigured: Boolean(data.zornadeConfigured),
+          parcelId: data.live?.parcelId,
+          zone: data.live?.zone,
+          wfsBbox: data.sources?.catastoWfsBbox ?? null,
+        });
+        if (data.liveBand) setLiveBand(data.liveBand as OmiBand);
+      })
+      .catch(() => {
+        /* offline / no key — keep open-data band */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [listing.address, listing.city, listing.region, listing.price, listing.area]);
+
   const omi = useMemo(
-    () => compareListingToOmi(listing, rentPerM2),
-    [listing, rentPerM2],
+    () => compareListingToOmi(listing, rentPerM2, liveBand ?? undefined),
+    [listing, rentPerM2, liveBand],
   );
 
   const renoTotal = selectedRenoTotal(jobs);
   const afterRenoMode = listing.needsRenovation || renoTotal > 0;
 
   const arvEstimate = useMemo(
-    () => estimateArv(listing, { afterReno: afterRenoMode }),
-    [listing, afterRenoMode],
+    () =>
+      estimateArv(listing, {
+        afterReno: afterRenoMode,
+        band: liveBand ?? undefined,
+      }),
+    [listing, afterRenoMode, liveBand],
   );
 
   const effectiveRentPerM2 =
@@ -100,7 +145,7 @@ export function AnalysisView({
         netYield: net,
         cashflow: flow,
         renoTotal,
-        omi: compareListingToOmi(listing, effectiveRentPerM2),
+        omi: compareListingToOmi(listing, effectiveRentPerM2, liveBand ?? undefined),
         profitAfterReno: afterReno,
       }),
     [
@@ -111,6 +156,7 @@ export function AnalysisView({
       flow,
       renoTotal,
       afterReno,
+      liveBand,
     ],
   );
 
@@ -175,7 +221,7 @@ export function AnalysisView({
       <Separator />
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">OMI-stiilis turg</h2>
+        <h2 className="text-lg font-medium">OMI turg</h2>
         <p className="text-sm text-muted-foreground">{omi.band.note}</p>
         <dl className="space-y-2 text-sm">
           <Row
@@ -183,8 +229,18 @@ export function AnalysisView({
             value={`${Math.round(omi.listingPerM2).toLocaleString("et-EE")} €/m²`}
           />
           <Row
-            label={`Müük ${omi.band.region}`}
+            label={`Müük ${omi.band.city ?? omi.band.region}`}
             value={`${omi.band.saleMin.toLocaleString("et-EE")}–${omi.band.saleMax.toLocaleString("et-EE")} €/m²`}
+          />
+          <Row
+            label="Allikas"
+            value={
+              omi.band.source === "zornade"
+                ? "Zornade live OMI"
+                : omi.band.source === "omi-open-data"
+                  ? "OMI open data"
+                  : "hinnang"
+            }
           />
           <Row
             label="Vs vahemik"
@@ -197,31 +253,57 @@ export function AnalysisView({
             }
           />
           <Row
-            label="Üür (piirkond)"
+            label="Üür (OMI)"
             value={`${omi.band.rentMin}–${omi.band.rentMax} €/m²/kuu`}
           />
           <Row
             label="Kasutatud üür"
             value={`${effectiveRentPerM2.toLocaleString("et-EE", { maximumFractionDigits: 1 })} €/m²${rentPerM2 > 0 ? "" : " (OMI keskpaik)"}`}
           />
+          {liveMeta.zone ? (
+            <Row label="OMI tsoon" value={liveMeta.zone} />
+          ) : null}
         </dl>
-        <a
-          href="https://www.agenziaentrate.gov.it/portale/schede/fabbricatiterreni/omi/iniziative-omi"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block text-sm underline underline-offset-4"
-        >
-          Ametlik OMI (Agenzia delle Entrate)
-        </a>
+        <div className="flex flex-col gap-2 text-sm">
+          <a
+            href={OMI_DATA_META.officialUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Ametlik OMI (Agenzia delle Entrate)
+          </a>
+          <a
+            href={OMI_DATA_META.ondataUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Ondata open data (CSV)
+          </a>
+          <a
+            href={DATA_SOURCES.zornadeOmi}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Zornade OMI API
+            {liveMeta.zornadeConfigured
+              ? liveBand
+                ? " · live ühendatud"
+                : " · võti olemas, tsooni ei leitud"
+              : " · lisa ZORNADE_API_KEY live tsoonideks"}
+          </a>
+        </div>
       </section>
 
       <Separator />
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">Catasto</h2>
+        <h2 className="text-lg font-medium">Catasto (INSPIRE / WFS)</h2>
         <p className="text-sm text-muted-foreground">
-          Ava kadastriregister aadressi järgi. Tehingustatistikat ei pärita.
-          Visura catastale näitab particella / foglio / subalterno andmeid.
+          Ametlik katastri kaart on tasuta WFS/WMS teenusena (INSPIRE). Visura
+          näitab particella / foglio / subalterno; WFS annab piirid vektoriina.
         </p>
         <div className="flex flex-col gap-2 text-sm">
           <a href={catastoUrl()} target="_blank" rel="noreferrer" className="underline underline-offset-4">
@@ -235,7 +317,72 @@ export function AnalysisView({
           >
             Geoportale Catasto
           </a>
+          <a
+            href={CATASTO_WFS_DOCS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            Cartografia catastale WFS (dokumentatsioon)
+          </a>
+          <a
+            href={catastoWfsCapabilitiesUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            WFS GetCapabilities
+          </a>
+          <a
+            href={catastoWmsCapabilitiesUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-4"
+          >
+            WMS GetCapabilities
+          </a>
+          {liveMeta.wfsBbox ? (
+            <a
+              href={liveMeta.wfsBbox}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              WFS GetFeature selle asukoha ümber
+              {liveMeta.parcelId ? ` (FID ${liveMeta.parcelId})` : ""}
+            </a>
+          ) : null}
         </div>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Andmeallikad</h2>
+        <ol className="list-decimal space-y-2 pl-5 text-sm leading-6 text-muted-foreground">
+          <li>
+            <span className="text-foreground">OMI turuhinnad</span> — Agenzia
+            delle Entrate open data (Ondata CSV) + valikuline Zornade live API.
+          </li>
+          <li>
+            <span className="text-foreground">Catasto / ruumiandmed</span> —
+            AdE INSPIRE WFS/WMS (tasuta, ilma kommerts-API võtmeta).
+          </li>
+          <li>
+            <span className="text-foreground">Aktiivsed kuulutused</span> —
+            Idealista / Immobiliare alertid e-posti suunamise või kleepimise
+            kaudu (portaali HTML-i ei kraabita).
+          </li>
+        </ol>
+        <div className="flex flex-col gap-2 text-sm">
+          <a href={DATA_SOURCES.idealista} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            Idealista.it
+          </a>
+          <a href={DATA_SOURCES.immobiliare} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            Immobiliare.it
+          </a>
+        </div>
+        <p className="text-xs text-muted-foreground">{OMI_DATA_META.attribution}</p>
       </section>
 
       <Separator />

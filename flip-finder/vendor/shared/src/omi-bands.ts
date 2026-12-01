@@ -1,21 +1,27 @@
 import { regionOfListing } from "./regions";
 import type { Listing } from "./types";
+import openData from "./data/omi-open-data.json";
 
 /**
- * Approximate residential OMI-style €/m² bands by region (sale + monthly rent).
- * These are Flip Finder working estimates for go/no-go — not a substitute for
- * official Agenzia delle Entrate OMI quotations. Cite OMI when using live data.
- *
- * Optional live API later: OpenAPI.it /IT-omi with OMI_API_KEY.
+ * OMI €/m² bands: prefer bundled Agenzia Entrate open data (via ondata /
+ * dedoitalia), fall back to coarse regional estimates. Live parcel quotes
+ * come from Zornade when ZORNADE_API_KEY is set (web API).
  */
+
+export type OmiBandSource = "omi-open-data" | "estimate" | "zornade";
+
 export type OmiBand = {
   region: string;
+  /** Comune when matched from open data / live API. */
+  city?: string;
   saleMin: number;
   saleMax: number;
   rentMin: number;
   rentMax: number;
-  source: "estimate";
+  source: OmiBandSource;
   note: string;
+  /** Sample size when from aggregated open data. */
+  n?: number;
 };
 
 export type OmiComparison = {
@@ -28,8 +34,30 @@ export type OmiComparison = {
   rentVsBand: "below" | "in-band" | "above" | "unknown";
 };
 
-/** Rough residenziale bands (€/m² sale; €/m²/month rent). */
-const REGION_BANDS: Record<
+type OpenBand = {
+  saleMin: number;
+  saleMax: number;
+  rentMin: number;
+  rentMax: number;
+  n: number;
+};
+
+type OpenDataFile = {
+  source: string;
+  via: string;
+  attribution: string;
+  officialUrl: string;
+  ondataUrl: string;
+  datasetUrl: string;
+  note: string;
+  regions: Record<string, OpenBand>;
+  cities: Record<string, OpenBand>;
+};
+
+const OMI_OPEN = openData as OpenDataFile;
+
+/** Coarse fallback if open-data miss (should be rare). */
+const REGION_ESTIMATE: Record<
   string,
   { saleMin: number; saleMax: number; rentMin: number; rentMax: number }
 > = {
@@ -62,18 +90,112 @@ const ITALY_FALLBACK = {
   rentMax: 14,
 };
 
+export const OMI_DATA_META = {
+  attribution: OMI_OPEN.attribution,
+  officialUrl: OMI_OPEN.officialUrl,
+  ondataUrl: OMI_OPEN.ondataUrl,
+  datasetUrl: OMI_OPEN.datasetUrl,
+  note: OMI_OPEN.note,
+  zornadeDocsUrl: "https://app.zornade.com/api/quotazioni-omi/",
+};
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Longest-first so "L'Aquila" wins over shorter tokens. */
+const CITY_NAMES = Object.keys(OMI_OPEN.cities).sort(
+  (a, b) => b.length - a.length,
+);
+
+function isStreetSegment(seg: string): boolean {
+  return /^(via|viale|corso|piazza|piazzale|largo|vicolo|strada|contrada|lungotevere)\b/i.test(
+    seg.trim(),
+  );
+}
+
+function cityInText(hayRaw: string): string | undefined {
+  const hay = hayRaw.toLowerCase();
+  for (const name of CITY_NAMES) {
+    const re = new RegExp(
+      `(?:^|[^a-zà-ÿ])${escapeRe(name.toLowerCase())}(?:$|[^a-zà-ÿ])`,
+      "i",
+    );
+    if (re.test(hay)) return name;
+  }
+  return undefined;
+}
+
+/**
+ * Match OMI city from address / city fields.
+ * Prefer comma segments that are not street lines (avoids "Via Roma" → Roma).
+ */
+export function matchOmiCity(text: string): string | undefined {
+  const segments = text
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const placeSegments = segments.filter((s) => !isStreetSegment(s));
+  // City is usually near the end of an Italian address.
+  for (const seg of [...placeSegments].reverse()) {
+    const hit = cityInText(seg);
+    if (hit) return hit;
+  }
+  // Whole non-street blob (e.g. city field "Sulmona")
+  if (!text.includes(",")) {
+    return cityInText(text);
+  }
+  return undefined;
+}
+
+function openNote(scope: string, n?: number): string {
+  const samples = n != null ? ` · ${n} Abitazioni civili tsooni` : "";
+  return `${OMI_OPEN.note} Vahemik: ${scope}${samples}. ${OMI_OPEN.attribution}.`;
+}
+
 export function omiBandForListing(listing: Listing): OmiBand {
   const region =
     listing.region ||
     regionOfListing(listing.address, listing.city) ||
     "Italia";
-  const raw = REGION_BANDS[region] ?? ITALY_FALLBACK;
+  const hay = `${listing.address} ${listing.city} ${region}`;
+  const city = matchOmiCity(hay);
+
+  if (city && OMI_OPEN.cities[city]) {
+    const raw = OMI_OPEN.cities[city];
+    return {
+      region,
+      city,
+      saleMin: raw.saleMin,
+      saleMax: raw.saleMax,
+      rentMin: raw.rentMin,
+      rentMax: raw.rentMax,
+      n: raw.n,
+      source: "omi-open-data",
+      note: openNote(city, raw.n),
+    };
+  }
+
+  const openRegion = OMI_OPEN.regions[region];
+  if (openRegion) {
+    return {
+      region,
+      saleMin: openRegion.saleMin,
+      saleMax: openRegion.saleMax,
+      rentMin: openRegion.rentMin,
+      rentMax: openRegion.rentMax,
+      n: openRegion.n,
+      source: "omi-open-data",
+      note: openNote(region, openRegion.n),
+    };
+  }
+
+  const est = REGION_ESTIMATE[region] ?? ITALY_FALLBACK;
   return {
     region,
-    ...raw,
+    ...est,
     source: "estimate",
-    note:
-      "Hinnanguline residenziale vahemik piirkonna järgi (OMI-stiilis). Ametlikud tsoonivahemikud: Agenzia delle Entrate – OMI.",
+    note: "Hinnanguline residenziale vahemik (fallback). Eelistatud allikas: Agenzia Entrate – OMI open data.",
   };
 }
 
@@ -90,8 +212,9 @@ function position(
 export function compareListingToOmi(
   listing: Listing,
   rentPerM2: number,
+  bandOverride?: OmiBand,
 ): OmiComparison {
-  const band = omiBandForListing(listing);
+  const band = bandOverride ?? omiBandForListing(listing);
   const listingPerM2 =
     listing.area > 0 ? listing.price / listing.area : listing.price;
   const saleMid = (band.saleMin + band.saleMax) / 2;
@@ -128,14 +251,14 @@ function roundMoney(n: number): number {
 }
 
 /**
- * Estimate After Repair Value from regional OMI-style sale bands × area.
+ * Estimate After Repair Value from OMI-style sale bands × area.
  * After reno → lean toward zone max (buono); otherwise zone midpoint.
  */
 export function estimateArv(
   listing: Listing,
-  opts?: { afterReno?: boolean },
+  opts?: { afterReno?: boolean; band?: OmiBand },
 ): ArvEstimate {
-  const band = omiBandForListing(listing);
+  const band = opts?.band ?? omiBandForListing(listing);
   const saleMid = (band.saleMin + band.saleMax) / 2;
   const afterReno =
     opts?.afterReno ?? Boolean(listing.needsRenovation);
@@ -150,12 +273,38 @@ export function estimateArv(
   const floored = Math.max(raw, listing.price);
   const arv = roundMoney(floored);
 
+  const place = band.city ?? band.region;
   return {
     arv,
     perM2: listing.area > 0 ? arv / listing.area : perM2,
     mode: afterReno ? "after-reno" : "as-is",
     basis: afterReno
-      ? `${band.region}: pärast remonti ~${Math.round(perM2)} €/m² (OMI kesk–max) × ${listing.area} m²`
-      : `${band.region}: turu keskpunkt ~${Math.round(perM2)} €/m² × ${listing.area} m²`,
+      ? `${place}: pärast remonti ~${Math.round(perM2)} €/m² (OMI kesk–max) × ${listing.area} m²`
+      : `${place}: turu keskpunkt ~${Math.round(perM2)} €/m² × ${listing.area} m²`,
+  };
+}
+
+/** Build an OmiBand from a live Zornade valuation row. */
+export function bandFromZornadeValuation(input: {
+  region: string;
+  city?: string;
+  saleMin: number;
+  saleMax: number;
+  rentMin: number;
+  rentMax: number;
+  zone?: string;
+}): OmiBand {
+  const place = input.city
+    ? `${input.city}${input.zone ? ` · ${input.zone}` : ""}`
+    : input.region;
+  return {
+    region: input.region,
+    city: input.city,
+    saleMin: input.saleMin,
+    saleMax: input.saleMax,
+    rentMin: input.rentMin,
+    rentMax: input.rentMax,
+    source: "zornade",
+    note: `Live OMI tsoon (${place}) Zornade API kaudu. ${OMI_OPEN.attribution}.`,
   };
 }

@@ -1,0 +1,412 @@
+{
+  "source": "Agenzia delle Entrate – OMI",
+  "via": "ondata / dedoitalia omi-data (Abitazioni civili)",
+  "attribution": "Fonte: Agenzia Entrate - OMI",
+  "officialUrl": "https://www.agenziaentrate.gov.it/portale/schede/fabbricatiterreni/omi/iniziative-omi",
+  "ondataUrl": "https://github.com/ondata/quotazioni-immobiliari-agenzia-entrate",
+  "datasetUrl": "https://github.com/dedoitalia/omi-data",
+  "note": "Agregaat Abitazioni civili tsoonidest (p10 min – p90 max). Ametlikud tsoonivahemikud võivad erineda; OMI on „larga massima“ hinnang.",
+  "regions": {
+    "Abruzzo": {
+      "saleMin": 400,
+      "saleMax": 1500,
+      "rentMin": 1.4,
+      "rentMax": 5.6,
+      "n": 5094
+    },
+    "Basilicata": {
+      "saleMin": 380,
+      "saleMax": 1200,
+      "rentMin": 1.1,
+      "rentMax": 3.7,
+      "n": 3023
+    },
+    "Calabria": {
+      "saleMin": 395,
+      "saleMax": 1150,
+      "rentMin": 1.4,
+      "rentMax": 4.5,
+      "n": 5795
+    },
+    "Campania": {
+      "saleMin": 495,
+      "saleMax": 2100,
+      "rentMin": 1.6,
+      "rentMax": 6.0,
+      "n": 13337
+    },
+    "Emilia-Romagna": {
+      "saleMin": 600,
+      "saleMax": 2400,
+      "rentMin": 2.3,
+      "rentMax": 8.5,
+      "n": 9484
+    },
+    "Friuli-Venezia Giulia": {
+      "saleMin": 500,
+      "saleMax": 1600,
+      "rentMin": 2.0,
+      "rentMax": 6.3,
+      "n": 4151
+    },
+    "Lazio": {
+      "saleMin": 540,
+      "saleMax": 2950,
+      "rentMin": 2.3,
+      "rentMax": 12.3,
+      "n": 8578
+    },
+    "Liguria": {
+      "saleMin": 680,
+      "saleMax": 4600,
+      "rentMin": 2.4,
+      "rentMax": 12.7,
+      "n": 5373
+    },
+    "Lombardia": {
+      "saleMin": 690,
+      "saleMax": 2200,
+      "rentMin": 2.3,
+      "rentMax": 7.7,
+      "n": 27366
+    },
+    "Marche": {
+      "saleMin": 550,
+      "saleMax": 2200,
+      "rentMin": 1.6,
+      "rentMax": 7.8,
+      "n": 4680
+    },
+    "Molise": {
+      "saleMin": 340,
+      "saleMax": 1400,
+      "rentMin": 1.6,
+      "rentMax": 4.8,
+      "n": 1487
+    },
+    "Piemonte": {
+      "saleMin": 450,
+      "saleMax": 1800,
+      "rentMin": 1.4,
+      "rentMax": 6.5,
+      "n": 15816
+    },
+    "Puglia": {
+      "saleMin": 440,
+      "saleMax": 1800,
+      "rentMin": 1.7,
+      "rentMax": 6.7,
+      "n": 4837
+    },
+    "Sardegna": {
+      "saleMin": 290,
+      "saleMax": 2400,
+      "rentMin": 1.1,
+      "rentMax": 8.7,
+      "n": 4263
+    },
+    "Sicilia": {
+      "saleMin": 420,
+      "saleMax": 1550,
+      "rentMin": 1.4,
+      "rentMax": 5.7,
+      "n": 7148
+    },
+    "Toscana": {
+      "saleMin": 780,
+      "saleMax": 2850,
+      "rentMin": 2.5,
+      "rentMax": 11.1,
+      "n": 7890
+    },
+    "Trentino-Alto Adige": {
+      "saleMin": 1200,
+      "saleMax": 3500,
+      "rentMin": 3.0,
+      "rentMax": 10.2,
+      "n": 9984
+    },
+    "Umbria": {
+      "saleMin": 600,
+      "saleMax": 1550,
+      "rentMin": 2.0,
+      "rentMax": 5.5,
+      "n": 2290
+    },
+    "Valle d'Aosta": {
+      "saleMin": 1050,
+      "saleMax": 4600,
+      "rentMin": 2.5,
+      "rentMax": 9.4,
+      "n": 1185
+    },
+    "Veneto": {
+      "saleMin": 700,
+      "saleMax": 1850,
+      "rentMin": 2.3,
+      "rentMax": 7.0,
+      "n": 13367
+    }
+  },
+  "cities": {
+    "Ancona": {
+      "saleMin": 900,
+      "saleMax": 2100,
+      "rentMin": 4.7,
+      "rentMax": 9.0,
+      "n": 107
+    },
+    "Aosta": {
+      "saleMin": 970,
+      "saleMax": 3300,
+      "rentMin": 4.2,
+      "rentMax": 11.0,
+      "n": 150
+    },
+    "Bari": {
+      "saleMin": 1150,
+      "saleMax": 2900,
+      "rentMin": 3.8,
+      "rentMax": 8.1,
+      "n": 168
+    },
+    "Bergamo": {
+      "saleMin": 1300,
+      "saleMax": 3000,
+      "rentMin": 4.5,
+      "rentMax": 9.1,
+      "n": 228
+    },
+    "Bologna": {
+      "saleMin": 1900,
+      "saleMax": 4200,
+      "rentMin": 5.3,
+      "rentMax": 13.0,
+      "n": 336
+    },
+    "Bolzano": {
+      "saleMin": 2500,
+      "saleMax": 6000,
+      "rentMin": 7.3,
+      "rentMax": 17.5,
+      "n": 156
+    },
+    "Brescia": {
+      "saleMin": 1400,
+      "saleMax": 3600,
+      "rentMin": 4.4,
+      "rentMax": 11.0,
+      "n": 270
+    },
+    "Cagliari": {
+      "saleMin": 1400,
+      "saleMax": 2700,
+      "rentMin": 4.5,
+      "rentMax": 10.0,
+      "n": 120
+    },
+    "Catania": {
+      "saleMin": 900,
+      "saleMax": 2250,
+      "rentMin": 3.0,
+      "rentMax": 7.6,
+      "n": 150
+    },
+    "Chieti": {
+      "saleMin": 650,
+      "saleMax": 1550,
+      "rentMin": 2.6,
+      "rentMax": 6.2,
+      "n": 54
+    },
+    "Firenze": {
+      "saleMin": 1900,
+      "saleMax": 4200,
+      "rentMin": 6.8,
+      "rentMax": 12.8,
+      "n": 198
+    },
+    "Genova": {
+      "saleMin": 1200,
+      "saleMax": 3200,
+      "rentMin": 4.6,
+      "rentMax": 9.8,
+      "n": 396
+    },
+    "L'Aquila": {
+      "saleMin": 495,
+      "saleMax": 1600,
+      "rentMin": 1.9,
+      "rentMax": 6.0,
+      "n": 56
+    },
+    "Lecce": {
+      "saleMin": 620,
+      "saleMax": 1500,
+      "rentMin": 2.5,
+      "rentMax": 6.0,
+      "n": 92
+    },
+    "Livorno": {
+      "saleMin": 1250,
+      "saleMax": 2300,
+      "rentMin": 6.2,
+      "rentMax": 11.7,
+      "n": 102
+    },
+    "Messina": {
+      "saleMin": 700,
+      "saleMax": 1950,
+      "rentMin": 2.6,
+      "rentMax": 7.8,
+      "n": 96
+    },
+    "Milano": {
+      "saleMin": 1800,
+      "saleMax": 8000,
+      "rentMin": 5.6,
+      "rentMax": 24.4,
+      "n": 469
+    },
+    "Modena": {
+      "saleMin": 1150,
+      "saleMax": 2650,
+      "rentMin": 4.7,
+      "rentMax": 11.3,
+      "n": 133
+    },
+    "Napoli": {
+      "saleMin": 1200,
+      "saleMax": 4200,
+      "rentMin": 3.0,
+      "rentMax": 10.1,
+      "n": 360
+    },
+    "Padova": {
+      "saleMin": 1050,
+      "saleMax": 3200,
+      "rentMin": 4.6,
+      "rentMax": 10.8,
+      "n": 222
+    },
+    "Palermo": {
+      "saleMin": 900,
+      "saleMax": 2000,
+      "rentMin": 2.9,
+      "rentMax": 5.8,
+      "n": 294
+    },
+    "Parma": {
+      "saleMin": 1000,
+      "saleMax": 2200,
+      "rentMin": 4.1,
+      "rentMax": 8.9,
+      "n": 159
+    },
+    "Perugia": {
+      "saleMin": 770,
+      "saleMax": 2000,
+      "rentMin": 2.5,
+      "rentMax": 7.5,
+      "n": 120
+    },
+    "Pescara": {
+      "saleMin": 840,
+      "saleMax": 2800,
+      "rentMin": 3.8,
+      "rentMax": 8.5,
+      "n": 192
+    },
+    "Pisa": {
+      "saleMin": 1350,
+      "saleMax": 2850,
+      "rentMin": 5.4,
+      "rentMax": 11.3,
+      "n": 90
+    },
+    "Prato": {
+      "saleMin": 1550,
+      "saleMax": 2700,
+      "rentMin": 7.9,
+      "rentMax": 12.6,
+      "n": 160
+    },
+    "Rimini": {
+      "saleMin": 1700,
+      "saleMax": 3300,
+      "rentMin": 6.0,
+      "rentMax": 11.0,
+      "n": 138
+    },
+    "Roma": {
+      "saleMin": 1700,
+      "saleMax": 5200,
+      "rentMin": 6.8,
+      "rentMax": 16.5,
+      "n": 1266
+    },
+    "Salerno": {
+      "saleMin": 1100,
+      "saleMax": 2900,
+      "rentMin": 2.4,
+      "rentMax": 8.0,
+      "n": 98
+    },
+    "Siena": {
+      "saleMin": 1200,
+      "saleMax": 3000,
+      "rentMin": 3.7,
+      "rentMax": 10.7,
+      "n": 144
+    },
+    "Sulmona": {
+      "saleMin": 455,
+      "saleMax": 1100,
+      "rentMin": 1.4,
+      "rentMax": 3.6,
+      "n": 42
+    },
+    "Teramo": {
+      "saleMin": 640,
+      "saleMax": 1550,
+      "rentMin": 2.3,
+      "rentMax": 5.3,
+      "n": 96
+    },
+    "Torino": {
+      "saleMin": 1250,
+      "saleMax": 3300,
+      "rentMin": 5.0,
+      "rentMax": 11.0,
+      "n": 384
+    },
+    "Trento": {
+      "saleMin": 1600,
+      "saleMax": 3500,
+      "rentMin": 4.5,
+      "rentMax": 10.2,
+      "n": 372
+    },
+    "Trieste": {
+      "saleMin": 1150,
+      "saleMax": 2800,
+      "rentMin": 3.4,
+      "rentMax": 11.0,
+      "n": 132
+    },
+    "Venezia": {
+      "saleMin": 1100,
+      "saleMax": 5800,
+      "rentMin": 6.0,
+      "rentMax": 20.0,
+      "n": 353
+    },
+    "Verona": {
+      "saleMin": 970,
+      "saleMax": 3400,
+      "rentMin": 4.7,
+      "rentMax": 9.0,
+      "n": 96
+    }
+  }
+}
