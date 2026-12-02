@@ -15,6 +15,11 @@ import {
   getNotifications,
   markNotificationPushed,
 } from "@/lib/notify-store";
+import {
+  formatMorningWhatsAppDigest,
+  sendWhatsAppMessage,
+  twilioWhatsAppConfigured,
+} from "@/lib/twilio-whatsapp";
 import { listUsers, updateUserPrefs } from "@/lib/user-store";
 import { sendWebPush } from "@/lib/web-push";
 
@@ -37,11 +42,13 @@ export type MorningScanResult = {
   usersScanned: number;
   notificationsCreated: number;
   pushesSent: number;
+  whatsappSent: number;
   digests: Array<{
     sub: string;
     email: string;
     count: number;
     summary: string;
+    whatsapp?: string;
   }>;
 };
 
@@ -74,6 +81,7 @@ export async function runMorningScan(opts?: {
   const base = appBase();
   let notificationsCreated = 0;
   let pushesSent = 0;
+  let whatsappSent = 0;
   const digests: MorningScanResult["digests"] = [];
   let usersScanned = 0;
 
@@ -121,12 +129,8 @@ export async function runMorningScan(opts?: {
 
     await appendNotifications(user.sub, items, { digestSummary: summary });
     notificationsCreated += items.length;
-    digests.push({
-      sub: user.sub,
-      email: user.alertEmail || user.email,
-      count: items.length,
-      summary,
-    });
+
+    let whatsappStatus: string | undefined;
 
     if (notify.pushSubscription) {
       const top = matches[0]!;
@@ -146,6 +150,44 @@ export async function runMorningScan(opts?: {
       }
     }
 
+    if (
+      notify.whatsappEnabled &&
+      notify.whatsappTo &&
+      twilioWhatsAppConfigured()
+    ) {
+      const topLines = matches.slice(0, 5).map((row) => {
+        const y =
+          row.netYield != null ? formatPct(row.netYield) : "neto n/a";
+        return `${row.listing.address} · ${formatEuro(row.listing.price)} · ${y}`;
+      });
+      const body = formatMorningWhatsAppDigest({
+        count: items.length,
+        summary,
+        topLines,
+        appUrl: `${base}/postkast`,
+      });
+      const wa = await sendWhatsAppMessage({
+        to: notify.whatsappTo,
+        body,
+      });
+      if (wa.ok) {
+        whatsappSent += 1;
+        whatsappStatus = "sent";
+      } else {
+        whatsappStatus = wa.error;
+      }
+    } else if (notify.whatsappEnabled && !twilioWhatsAppConfigured()) {
+      whatsappStatus = "Twilio seadistamata";
+    }
+
+    digests.push({
+      sub: user.sub,
+      email: user.alertEmail || user.email,
+      count: items.length,
+      summary,
+      whatsapp: whatsappStatus,
+    });
+
     await updateUserPrefs(user.sub, {
       notify: { ...notify, lastScanAt: new Date().toISOString() },
     });
@@ -158,6 +200,7 @@ export async function runMorningScan(opts?: {
     usersScanned,
     notificationsCreated,
     pushesSent,
+    whatsappSent,
     digests,
   };
 }

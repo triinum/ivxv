@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
@@ -22,6 +23,8 @@ type NotifyPublic = {
   minTier: NotifyMinTier;
   lastScanAt: string | null;
   pushEnabled: boolean;
+  whatsappEnabled?: boolean;
+  whatsappTo?: string | null;
 };
 
 type MeUser = {
@@ -61,6 +64,9 @@ export function MorningAlertsSetup() {
   const [wishQuery, setWishQuery] = useState("");
   const [enabled, setEnabled] = useState(false);
   const [minTier, setMinTier] = useState<NotifyMinTier>("good");
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
+  const [whatsappTo, setWhatsappTo] = useState("");
+  const [twilioReady, setTwilioReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -81,13 +87,17 @@ export function MorningAlertsSetup() {
       const meData = (await meRes.json()) as {
         authenticated?: boolean;
         user?: MeUser | null;
+        twilioWhatsAppConfigured?: boolean;
       };
       setAuth(Boolean(meData.authenticated && meData.user));
+      setTwilioReady(Boolean(meData.twilioWhatsAppConfigured));
       if (meData.user) {
         setMe(meData.user);
         setWishQuery(meData.user.wishQuery || meData.user.savedWish?.raw || "");
         setEnabled(Boolean(meData.user.notify?.enabled));
         setMinTier(meData.user.notify?.minTier || "good");
+        setWhatsappEnabled(Boolean(meData.user.notify?.whatsappEnabled));
+        setWhatsappTo(meData.user.notify?.whatsappTo || "");
         const nRes = await fetch("/api/notifications", { cache: "no-store" });
         if (nRes.ok) {
           const nData = (await nRes.json()) as {
@@ -125,7 +135,13 @@ export function MorningAlertsSetup() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           wishQuery,
-          notify: { enabled, minTier, emailDigest: true },
+          notify: {
+            enabled,
+            minTier,
+            emailDigest: true,
+            whatsappEnabled,
+            whatsappTo: whatsappTo.trim() || null,
+          },
         }),
       });
       const data = (await res.json()) as { error?: string; user?: MeUser };
@@ -136,7 +152,9 @@ export function MorningAlertsSetup() {
       setMe(data.user ?? null);
       setBanner(
         enabled
-          ? "Otsing salvestatud. Hommikune skänn teavitab sobivatest kuulutustest."
+          ? whatsappEnabled
+            ? "Otsing salvestatud. Hommikune skänn saadab digesti WhatsAppi (ja pushi, kui lubatud)."
+            : "Otsing salvestatud. Hommikune skänn teavitab sobivatest kuulutustest."
           : "Otsing salvestatud. Lülita teavitused sisse, kui soovid hommikust skänni.",
       );
       await refresh();
@@ -197,11 +215,17 @@ export function MorningAlertsSetup() {
         error?: string;
         notificationsCreated?: number;
         usersScanned?: number;
-        digests?: Array<{ summary: string }>;
+        whatsappSent?: number;
+        digests?: Array<{ summary: string; whatsapp?: string }>;
       };
       if (!res.ok) throw new Error(data.error || "Skänn ebaõnnestus");
+      const wa = data.whatsappSent
+        ? ` · WhatsApp ${data.whatsappSent}`
+        : data.digests?.some((d) => d.whatsapp && d.whatsapp !== "sent")
+          ? ` · WhatsApp: ${data.digests.find((d) => d.whatsapp && d.whatsapp !== "sent")?.whatsapp}`
+          : "";
       setBanner(
-        `Skänn valmis: ${data.notificationsCreated ?? 0} uut teavitust (${data.usersScanned ?? 0} kasutajat).`,
+        `Skänn valmis: ${data.notificationsCreated ?? 0} uut teavitust (${data.usersScanned ?? 0} kasutajat)${wa}.`,
       );
       await refresh();
     } catch (err) {
@@ -314,6 +338,32 @@ export function MorningAlertsSetup() {
           />
           Hommikune skänn sisse (IMAP + match)
         </label>
+
+        <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={whatsappEnabled}
+              onChange={(e) => setWhatsappEnabled(e.target.checked)}
+            />
+            Saada digest WhatsAppi (Twilio)
+          </label>
+          <div className="space-y-2">
+            <Label htmlFor="wa-to">WhatsApp number (E.164)</Label>
+            <Input
+              id="wa-to"
+              inputMode="tel"
+              placeholder="+3725xxxxxxx"
+              value={whatsappTo}
+              onChange={(e) => setWhatsappTo(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {twilioReady
+                ? "Twilio on seadistatud. Sandboxis kirjuta enne numbrile join-kood."
+                : "Lisa saladused TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM."}
+            </p>
+          </div>
+        </div>
 
         <div className="space-y-2">
           <Label htmlFor="min-tier">Minimaalne kvaliteet</Label>

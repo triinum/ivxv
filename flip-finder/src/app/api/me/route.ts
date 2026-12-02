@@ -5,6 +5,11 @@ import { authAllowlistConfigured, resolveViewer } from "@/lib/auth";
 import { googleConfigured, googleRedirectUri } from "@/lib/google-oauth";
 import { isValidEmail } from "@/lib/user-prefs";
 import {
+  isValidWhatsAppTo,
+  normalizeWhatsAppTo,
+  twilioWhatsAppConfigured,
+} from "@/lib/twilio-whatsapp";
+import {
   DEFAULT_NOTIFY,
   getUser,
   updateUserPrefs,
@@ -31,6 +36,8 @@ function publicUser(user: StoredUser, simulated?: boolean) {
       minTier: notify.minTier ?? "good",
       lastScanAt: notify.lastScanAt ?? null,
       pushEnabled: Boolean(notify.pushSubscription?.endpoint),
+      whatsappEnabled: Boolean(notify.whatsappEnabled),
+      whatsappTo: notify.whatsappTo ?? null,
     },
     simulated: simulated ?? false,
   };
@@ -48,6 +55,7 @@ export async function GET(request: Request) {
         googleLoginUrl: googleReady ? "/api/oauth/google/start" : null,
         googleRedirectUri: googleConfigured() ? googleRedirectUri() : null,
         authAllowlistConfigured: authAllowlistConfigured(),
+        twilioWhatsAppConfigured: twilioWhatsAppConfigured(),
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -69,6 +77,7 @@ export async function GET(request: Request) {
       googleLoginUrl: googleReady ? "/api/oauth/google/start" : null,
       googleRedirectUri: googleConfigured() ? googleRedirectUri() : null,
       authAllowlistConfigured: authAllowlistConfigured(),
+      twilioWhatsAppConfigured: twilioWhatsAppConfigured(),
     },
     { headers: { "cache-control": "private, no-store" } },
   );
@@ -121,7 +130,37 @@ export async function POST(request: Request) {
   }
 
   if (body.notify) {
-    patch.notify = body.notify;
+    const notifyPatch: Partial<NotifyPrefs> = { ...body.notify };
+    if (notifyPatch.whatsappTo != null) {
+      const raw = String(notifyPatch.whatsappTo).trim();
+      if (!raw) {
+        notifyPatch.whatsappTo = null;
+      } else if (!isValidWhatsAppTo(raw)) {
+        return NextResponse.json(
+          {
+            error:
+              "WhatsApp number peab olema rahvusvahelises vormis, nt +3725xxxxxxx.",
+          },
+          { status: 400 },
+        );
+      } else {
+        notifyPatch.whatsappTo = normalizeWhatsAppTo(raw);
+      }
+    }
+    if (notifyPatch.whatsappEnabled) {
+      const existing = await getUser(viewer.sub);
+      const have =
+        notifyPatch.whatsappTo !== undefined
+          ? notifyPatch.whatsappTo
+          : (existing?.notify?.whatsappTo ?? null);
+      if (!have) {
+        return NextResponse.json(
+          { error: "WhatsAppi jaoks lisa number (+372…)." },
+          { status: 400 },
+        );
+      }
+    }
+    patch.notify = notifyPatch;
   }
 
   if (

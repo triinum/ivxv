@@ -16,6 +16,10 @@ export type NotifyPrefs = {
   minTier: NotifyMinTier;
   lastScanAt?: string;
   pushSubscription?: PushSubscriptionJSON | null;
+  /** Send morning digest over Twilio WhatsApp. */
+  whatsappEnabled?: boolean;
+  /** E.164 mobile, e.g. +3725xxxxxxx */
+  whatsappTo?: string | null;
 };
 
 export type StoredUser = {
@@ -44,6 +48,8 @@ const DEFAULT_NOTIFY: NotifyPrefs = {
   emailDigest: true,
   minTier: "good",
   pushSubscription: null,
+  whatsappEnabled: false,
+  whatsappTo: null,
 };
 
 async function readStore(): Promise<Store> {
@@ -61,10 +67,16 @@ async function writeStore(store: Store): Promise<void> {
 }
 
 function normalizeNotify(prev?: NotifyPrefs | null): NotifyPrefs {
+  const whatsappTo =
+    typeof prev?.whatsappTo === "string" && prev.whatsappTo.trim()
+      ? prev.whatsappTo.trim()
+      : null;
   return {
     ...DEFAULT_NOTIFY,
     ...(prev ?? {}),
     minTier: prev?.minTier ?? DEFAULT_NOTIFY.minTier,
+    whatsappEnabled: Boolean(prev?.whatsappEnabled),
+    whatsappTo,
   };
 }
 
