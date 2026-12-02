@@ -28,4 +28,5 @@ export * from "./catasto-check";
 export * from "./notify-match";
 export * from "./italy-insights";
 export * from "./wish-presets";
+export * from "./mao";
 

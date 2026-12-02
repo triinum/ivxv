@@ -59,6 +59,7 @@ import type {
 import { CapitalGainsTool } from "@/components/capital-gains-tool";
 import { PurchaseCostsTool } from "@/components/purchase-costs-tool";
 import { CatastoCheckTool } from "@/components/catasto-check-tool";
+import { MaoDealAnalyzer } from "@/components/mao-deal-analyzer";
 
 function listingPortalLabel(url: string): string {
   if (/immobiliare\.it/i.test(url)) return "Immobiliare";
@@ -351,6 +352,7 @@ export function AnalysisView({
 
   const navItems = [
     { href: "#return", label: "Return" },
+    { href: "#mao", label: "MAO" },
     { href: "#hinnang", label: "Hinnang" },
     { href: "#insights", label: "Insights" },
     { href: "#mentor", label: "Mentor" },
@@ -454,6 +456,14 @@ export function AnalysisView({
         </dl>
       </section>
 
+      <MaoDealAnalyzer
+        arv={arvValue ?? 0}
+        area={listing.area}
+        askingPrice={listing.price}
+        region={regionHint}
+        defaultIntensity={listing.needsRenovation ? "major" : "medium"}
+      />
+
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6" id="hinnang">
           <header className="space-y-4">
@@ -527,10 +537,10 @@ export function AnalysisView({
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
+                  { href: "#mao", label: "Arvutan MAO pakkumise", hint: "70% × ARV − reno − kasum" },
                   { href: "#ost", label: "Ostan / teen pakkumise", hint: "90% offer + closing" },
                   { href: "#tootlus", label: "Hoian üürile", hint: "Cash flow · CoC · cap rate" },
                   { href: "#remont", label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
-                  { href: "#kulud", label: "Kontrollin kulusid", hint: "Sulgemine + plusvalenza" },
                 ].map((item) => (
                   <a
                     key={item.href}
