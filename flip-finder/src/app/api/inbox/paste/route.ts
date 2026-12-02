@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { MAX_EMAIL_BODY_CHARS } from "@flip-finder/shared";
+import { resolveViewer } from "@/lib/auth";
 import { addPastedListing } from "@/lib/catalog";
 
 function isJsonContentType(request: Request): boolean {
@@ -9,6 +10,10 @@ function isJsonContentType(request: Request): boolean {
 }
 
 export async function POST(request: Request) {
+  const viewer = await resolveViewer(request);
+  if (!viewer) {
+    return NextResponse.json({ error: "Logi esmalt sisse." }, { status: 401 });
+  }
   if (!isJsonContentType(request)) {
     return NextResponse.json(
       { error: "Content-Type peab olema application/json." },

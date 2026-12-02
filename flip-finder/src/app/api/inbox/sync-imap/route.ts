@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
+import { resolveViewer } from "@/lib/auth";
 import { syncImapMailbox } from "@/lib/imap-sync";
 
-export async function POST() {
+export async function POST(request: Request) {
+  const viewer = await resolveViewer(request);
+  if (!viewer) {
+    return NextResponse.json({ error: "Logi esmalt sisse." }, { status: 401 });
+  }
   try {
     const result = await syncImapMailbox();
     return NextResponse.json(result);

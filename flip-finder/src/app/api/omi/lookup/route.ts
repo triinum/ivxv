@@ -13,6 +13,7 @@ import {
   catastoWmsCapabilitiesUrl,
   DATA_SOURCES,
 } from "@flip-finder/shared";
+import { resolveViewer } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
   if (!address) {
     return NextResponse.json({ error: "address required" }, { status: 400 });
   }
+  const viewer = await resolveViewer(req);
 
   const listing: Listing = {
     id: "omi-lookup",
@@ -49,7 +51,8 @@ export async function GET(req: Request) {
   let liveBand = null as ReturnType<typeof bandFromZornadeValuation> | null;
   let wfsBbox: string | null = null;
 
-  if (zornadeConfigured()) {
+  // Paid Zornade live lookup only for signed-in viewers.
+  if (viewer && zornadeConfigured()) {
     try {
       live = await lookupOmiByAddress(address, city || undefined);
       if (live) {

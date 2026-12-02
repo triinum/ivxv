@@ -11,12 +11,17 @@ export type SessionUser = {
 const COOKIE = "ff_session";
 const MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30 days
 
-function secret(): string {
-  return (
+/** Signing key from env only — never a shipped literal fallback. */
+function secret(): string | null {
+  const value =
     process.env.SESSION_SECRET?.trim() ||
     process.env.GOOGLE_CLIENT_SECRET?.trim() ||
-    "flip-finder-dev-session-secret-change-me"
-  );
+    "";
+  return value || null;
+}
+
+export function sessionSecretConfigured(): boolean {
+  return Boolean(secret());
 }
 
 function b64url(input: Buffer | string): string {
@@ -33,20 +38,27 @@ function fromB64url(input: string): Buffer {
 }
 
 export function signSession(user: Omit<SessionUser, "exp">): string {
+  const key = secret();
+  if (!key) {
+    throw new Error(
+      "SESSION_SECRET (või GOOGLE_CLIENT_SECRET) peab olema seadistatud.",
+    );
+  }
   const payload: SessionUser = {
     ...user,
     exp: Math.floor(Date.now() / 1000) + MAX_AGE_SEC,
   };
   const body = b64url(JSON.stringify(payload));
-  const sig = createHmac("sha256", secret()).update(body).digest();
+  const sig = createHmac("sha256", key).update(body).digest();
   return `${body}.${b64url(sig)}`;
 }
 
 export function verifySession(token: string | undefined | null): SessionUser | null {
-  if (!token) return null;
+  const key = secret();
+  if (!key || !token) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
-  const expected = createHmac("sha256", secret()).update(body).digest();
+  const expected = createHmac("sha256", key).update(body).digest();
   let got: Buffer;
   try {
     got = fromB64url(sig);

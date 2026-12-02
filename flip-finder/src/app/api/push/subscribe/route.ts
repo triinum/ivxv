@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { resolveViewer } from "@/lib/auth";
+import { isAllowedPushEndpoint } from "@/lib/safe-url";
 import {
   updateUserPrefs,
   type PushSubscriptionJSON,
@@ -23,9 +24,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Vigane JSON" }, { status: 400 });
   }
 
+  if (body.subscription) {
+    const endpoint = body.subscription.endpoint?.trim() || "";
+    if (!isAllowedPushEndpoint(endpoint)) {
+      return NextResponse.json(
+        { error: "Push endpoint pole lubatud." },
+        { status: 400 },
+      );
+    }
+    if (!body.subscription.keys?.p256dh || !body.subscription.keys?.auth) {
+      return NextResponse.json(
+        { error: "Push subscription keys puuduvad." },
+        { status: 400 },
+      );
+    }
+  }
+
   const updated = await updateUserPrefs(viewer.sub, {
     notify: {
-      pushSubscription: body.subscription === undefined ? undefined : body.subscription,
+      pushSubscription:
+        body.subscription === undefined ? undefined : body.subscription,
       enabled:
         body.enabled === undefined
           ? body.subscription

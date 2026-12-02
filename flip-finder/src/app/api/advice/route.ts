@@ -12,6 +12,7 @@ import {
   adviceProvidersConfigured,
   generateAdvisorAdvice,
 } from "@/lib/llm-advice";
+import { resolveViewer } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -120,6 +121,16 @@ export async function POST(req: Request) {
   });
 
   const configured = adviceProvidersConfigured();
+  const viewer = await resolveViewer(req);
+  // Paid LLM only for signed-in viewers; guests get the local template.
+  if (!viewer || !configured) {
+    return NextResponse.json({
+      advice: buildFallbackAdvice(facts),
+      provider: "fallback",
+      configured,
+      facts,
+    });
+  }
   try {
     const { advice, provider } = await generateAdvisorAdvice(facts);
     return NextResponse.json({
