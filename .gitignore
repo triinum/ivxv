@@ -6,6 +6,7 @@ gen_import.go
 gen_import_dev.go
 __pycache__
 .idea
+node_modules/
 
 # ivxv-admin
 /build

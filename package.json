@@ -1,0 +1,14 @@
+{
+  "name": "ivxv-flipping-module",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "check:flipping": "tsx src/modules/flipping/check.ts",
+    "test:flipping": "tsx src/modules/flipping/maoCalculator.test.ts && tsx src/modules/flipping/apartmentScore.test.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
