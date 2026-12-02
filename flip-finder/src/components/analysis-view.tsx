@@ -60,12 +60,15 @@ import { CapitalGainsTool } from "@/components/capital-gains-tool";
 import { PurchaseCostsTool } from "@/components/purchase-costs-tool";
 import { CatastoCheckTool } from "@/components/catasto-check-tool";
 import { MaoDealAnalyzer } from "@/components/mao-deal-analyzer";
-
-function listingPortalLabel(url: string): string {
-  if (/immobiliare\.it/i.test(url)) return "Immobiliare";
-  if (/idealista\.it/i.test(url)) return "Idealista";
-  return "kuulutus";
-}
+import {
+  ObjectSummaryBoard,
+  type ObjectTabId,
+} from "@/components/object-summary-board";
+import {
+  detectItalyListingFlags,
+  maximumAllowableOffer,
+  renoCostForIntensity,
+} from "@flip-finder/shared";
 
 export function AnalysisView({
   listing,
@@ -97,6 +100,7 @@ export function AnalysisView({
   const [closingTotal, setClosingTotal] = useState<number | null>(null);
   const [closingAllIn, setClosingAllIn] = useState<number | null>(null);
   const [closingRatio, setClosingRatio] = useState<number | null>(null);
+  const [objectTab, setObjectTab] = useState<ObjectTabId>("overview");
   const onClosingChange = useCallback(
     (total: number, allIn: number, ratio: number) => {
       setClosingTotal((prev) => (prev === total ? prev : total));
@@ -350,293 +354,71 @@ export function AnalysisView({
     rent * 12 * (1 - YIELD_RESERVE);
   const quickAnswer = `Estimated return (neto tootlus) on ${estimatedReturn != null ? formatPct(estimatedReturn) : "—"}${coc != null ? ` · CoC ${formatPct(coc)}` : ""} · rahavoog ${formatEuro(flow, true)}/kuu. ${listing.address} (${formatRooms(listing.rooms)}, ${formatArea(listing.area)}) kuulub ${formatEuro(listing.price)} (${listingPerM2.toLocaleString("et-EE")} €/m²); pakkumine 90% = ${formatEuro(offer)}. Cash needed ~${formatEuro(cashIn)}; ARV pärast reno ${formatEuro(arvValue ?? 0)}. ${memo.summary}`;
 
-  const navItems = [
-    { href: "#return", label: "Return" },
-    { href: "#mao", label: "MAO" },
-    { href: "#hinnang", label: "Hinnang" },
-    { href: "#insights", label: "Insights" },
-    { href: "#mentor", label: "Mentor" },
-    { href: "#omi", label: "OMI" },
-    { href: "#kulud", label: "Kulud" },
-    { href: "#tootlus", label: "Tootlus" },
-    { href: "#remont", label: "Remont" },
-    { href: "#registrid", label: "Registrid" },
-  ] as const;
+  const italyFlags = useMemo(
+    () =>
+      detectItalyListingFlags({
+        text: listing.description,
+        city: listing.city,
+        region: listing.region,
+        address: listing.address,
+        needsRenovation: listing.needsRenovation,
+        condoFeesMonthly: maint,
+      }),
+    [listing, maint],
+  );
+
+  const maoPreview = useMemo(() => {
+    const reno = renoCostForIntensity({
+      area: listing.area,
+      intensity: listing.needsRenovation ? "major" : "medium",
+      region: regionHint,
+    }).total;
+    return maximumAllowableOffer({
+      arv: arvValue ?? 0,
+      renovationCost: reno,
+      desiredProfit: 15_000,
+      costBasePrice: listing.price,
+      ltv,
+    });
+  }, [arvValue, listing.area, listing.needsRenovation, listing.price, ltv, regionHint]);
+
+  const equityEur = Math.max(0, (arvValue ?? 0) - listing.price);
+  const equityPct =
+    (arvValue ?? 0) > 0 ? equityEur / (arvValue ?? 1) : 0;
 
   return (
-    <div className="ff-shell-report ff-rise flex min-h-full w-full flex-col gap-6 pb-16 pt-6 sm:pt-8">
-      <p>
-        <Link
-          href="/"
-          className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          ← Tagasi otsingusse
-        </Link>
-      </p>
-
-      <nav className="ff-report-nav" aria-label="Aruande sektsioonid">
-        <div className="flex gap-4 overflow-x-auto py-3 text-sm">
-          {navItems.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="shrink-0 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </nav>
-
-      <section
-        id="return"
-        className="ff-panel space-y-4 border-[color-mix(in_srgb,var(--go)_28%,white)] bg-[color-mix(in_srgb,var(--go)_7%,white)] p-5 sm:p-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--go)]">
-              Estimated return · hinnanguline tootlus
-            </p>
-            <p
-              className={`font-display text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${
-                (estimatedReturn ?? 0) >= 0.06
-                  ? "text-[var(--go)]"
-                  : (estimatedReturn ?? 0) > 0
-                    ? "text-foreground"
-                    : "text-destructive"
-              }`}
-            >
-              {estimatedReturn != null ? formatPct(estimatedReturn) : "—"}
-            </p>
-            <p className="max-w-xl text-sm text-muted-foreground">
-              Neto tootlus pärast sulgemiskulusid
-              {closingRatio != null || closing.totalPct
-                ? ` (${formatPct(effectiveClosingRatio)})`
-                : ""}
-              . Aastane neto üür ~{formatEuro(estimatedReturnAnnual)} · CoC{" "}
-              {coc != null ? formatPct(coc) : "—"} · cash flow{" "}
-              <span className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
-                {formatEuro(flow, true)}/kuu
-              </span>
-              .
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span
-              className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
-            >
-              {memo.verdict} · {memo.score}/100
-            </span>
-            {listing.needsRenovation ? (
-              <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
-                Da ristrutturare
-              </span>
-            ) : null}
-          </div>
-        </div>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="ff-stat-tile bg-white/80">
-            <dt>CoC</dt>
-            <dd>{coc != null ? formatPct(coc) : "—"}</dd>
-          </div>
-          <div className="ff-stat-tile bg-white/80">
-            <dt>Cash flow</dt>
-            <dd className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
-              {formatEuro(flow, true)}
-            </dd>
-          </div>
-          <div className="ff-stat-tile bg-white/80">
-            <dt>Cap rate</dt>
-            <dd>{cap != null ? formatPct(cap) : "—"}</dd>
-          </div>
-          <div className="ff-stat-tile bg-white/80">
-            <dt>Cash needed</dt>
-            <dd>{formatEuro(cashIn)}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <MaoDealAnalyzer
+    <div className="ff-shell-report ff-rise flex min-h-full w-full flex-col gap-4 pb-16 pt-4 sm:pt-6">
+      <ObjectSummaryBoard
+        listing={listing}
+        tab={objectTab}
+        onTabChange={setObjectTab}
         arv={arvValue ?? 0}
-        area={listing.area}
-        askingPrice={listing.price}
-        region={regionHint}
-        defaultIntensity={listing.needsRenovation ? "major" : "medium"}
-        ltv={ltv}
+        omiLow={omiValueLow}
+        omiHigh={omiValueHigh}
+        listingPerM2={listingPerM2}
+        offer={offer}
+        maoHint={maoPreview.mao}
+        rentMonthly={rent}
+        gross={gross}
+        net={net}
+        cashflowMonthly={flow}
+        cashNeeded={cashIn}
+        equityEur={equityEur}
+        equityPct={equityPct}
+        verdict={memo.verdict}
+        score={memo.score}
+        flags={italyFlags}
+        zone={liveMeta.zone}
+        omiSource={
+          omi.band.source === "zornade"
+            ? "Zornade live"
+            : omi.band.source === "omi-open-data"
+              ? "OMI open data"
+              : "Hinnang"
+        }
       />
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-6" id="hinnang">
-          <header className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Tehinguaruanne · {omi.band.region}
-              {liveMeta.zone ? ` · ${liveMeta.zone}` : ""}
-            </p>
-            <div className="space-y-2">
-              <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                {listing.address}
-              </h1>
-              <p className="text-base text-muted-foreground">
-                {formatRooms(listing.rooms)} · {formatArea(listing.area)} ·{" "}
-                {listingPerM2.toLocaleString("et-EE")} €/m²
-              </p>
-            </div>
-
-            <div className="ff-fact-rail">
-              <span>{formatEuro(listing.price)}</span>
-              <span>{formatRooms(listing.rooms)}</span>
-              <span>{formatArea(listing.area)}</span>
-              <span>{omi.band.region}</span>
-              <span>
-                <a
-                  href={listing.listingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {listingPortalLabel(listing.listingUrl)} ↗
-                </a>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                OMI {omi.band.source === "zornade" ? "live" : "open data"}
-              </span>
-            </div>
-
-            <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-              <div className="ff-stat-tile">
-                <dt>ARV</dt>
-                <dd>{formatEuro(arvValue ?? 0)}</dd>
-              </div>
-              <div className="ff-stat-tile">
-                <dt>OMI vahemik</dt>
-                <dd className="text-base sm:text-lg">
-                  {formatEuro(omiValueLow)}–{formatEuro(omiValueHigh)}
-                </dd>
-              </div>
-              <div className="ff-stat-tile">
-                <dt>€/m²</dt>
-                <dd>{listingPerM2.toLocaleString("et-EE")}</dd>
-              </div>
-            </dl>
-
-            <div className="ff-kiirvastus space-y-2">
-              <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--go)]">
-                Kiirvastus
-              </p>
-              <p>{quickAnswer}</p>
-            </div>
-
-            <section className="ff-panel space-y-3 p-4 sm:p-5">
-              <h2 className="font-display text-lg font-semibold">
-                Mida plaanid selle objektiga?
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Vali fookus — hüppame õigesse sektsiooni.
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {[
-                  { href: "#mao", label: "Arvutan maksimaalse ostuhinna", hint: "ARV − reno − tehing − finants − kasum" },
-                  { href: "#ost", label: "Ostan / teen pakkumise", hint: "90% offer + closing" },
-                  { href: "#tootlus", label: "Hoian üürile", hint: "Cash flow · CoC · cap rate" },
-                  { href: "#remont", label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
-                ].map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    className="rounded-xl border border-border bg-background px-3 py-3 transition hover:border-violet-300"
-                  >
-                    <span className="block text-sm font-semibold">{item.label}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {item.hint}
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </section>
-          </header>
-        </div>
-
-        <aside className="ff-panel space-y-4 p-4 lg:sticky lg:top-16 lg:self-start sm:p-5">
-          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Estimated return
-          </p>
-          <p
-            className={`font-display text-4xl font-bold tracking-tight tabular-nums ${
-              (estimatedReturn ?? 0) >= 0.06
-                ? "text-[var(--go)]"
-                : (estimatedReturn ?? 0) > 0
-                  ? "text-foreground"
-                  : "text-destructive"
-            }`}
-          >
-            {estimatedReturn != null ? formatPct(estimatedReturn) : "—"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Neto · CoC {coc != null ? formatPct(coc) : "—"} ·{" "}
-            {formatEuro(flow, true)}/kuu
-          </p>
-
-          <div className="border-t border-border pt-3">
-            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-              ARV pärast reno
-            </p>
-            <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
-              {formatEuro(arvValue ?? 0)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {arvPerM2 != null ? `${arvPerM2.toLocaleString("et-EE")} €/m²` : "—"} ·{" "}
-              {formatArea(listing.area)}
-            </p>
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{formatEuro(omiValueLow)}</span>
-              <span>OMI vahemik</span>
-              <span>{formatEuro(omiValueHigh)}</span>
-            </div>
-            <div className="ff-range-track">
-              <div className="ff-range-fill" />
-            </div>
-            <p className="mt-2 text-xs text-amber-800">
-              Kuulutus {formatEuro(listing.price)} · pakkumine {formatEuro(offer)}
-            </p>
-          </div>
-
-          <dl className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-sm">
-            <div>
-              <dt className="text-xs text-muted-foreground">Cash needed</dt>
-              <dd className="font-semibold tabular-nums">{formatEuro(cashIn)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Cap rate</dt>
-              <dd className="font-semibold tabular-nums">
-                {cap != null ? formatPct(cap) : "—"}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="rounded-xl bg-muted/60 px-3 py-3 text-sm">
-            <p className="font-medium">{memo.title}</p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {memo.summary}
-            </p>
-          </div>
-
-          <a
-            href={listing.listingUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ className: "ff-gradient-btn w-full" })}
-          >
-            Ava kuulutus →
-          </a>
-        </aside>
-      </div>
-
+      {objectTab === "overview" ? (
       <section id="insights" className="ff-panel space-y-4 p-5 sm:p-6">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -671,8 +453,40 @@ export function AnalysisView({
             <li key={b}>{b}</li>
           ))}
         </ul>
-      </section>
 
+        <div className="ff-kiirvastus space-y-2">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--go)]">
+            Kiirvastus
+          </p>
+          <p>{quickAnswer}</p>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              { id: "analysis" as const, label: "Arvutan maksimaalse ostuhinna", hint: "ARV − reno − tehing − finants − kasum" },
+              { id: "yield" as const, label: "Hoian üürile / kulud", hint: "Cash flow · CoC · sulgemine" },
+              { id: "reno" as const, label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
+              { id: "registers" as const, label: "Kontrollin registreid", hint: "Catasto · Conservatoria" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setObjectTab(item.id)}
+              className="rounded-xl border border-border bg-background px-3 py-3 text-left transition hover:border-teal-300"
+            >
+              <span className="block text-sm font-semibold">{item.label}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {item.hint}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+      ) : null}
+
+      {objectTab === "mentor" ? (
       <section id="mentor" className="ff-panel space-y-3 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">
           Mentorina kohvilauas
@@ -740,9 +554,9 @@ export function AnalysisView({
           </p>
         )}
       </section>
+      ) : null}
 
-      <Separator />
-
+      {objectTab === "omi" ? (
       <section id="omi" className="ff-panel space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">OMI turg</h2>
         <p className="text-sm text-muted-foreground">{omi.band.note}</p>
@@ -819,9 +633,10 @@ export function AnalysisView({
           </a>
         </div>
       </section>
+      ) : null}
 
-      <Separator />
-
+      {objectTab === "registers" ? (
+      <>
       <section id="registrid" className="ff-panel space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Catasto (INSPIRE / WFS)</h2>
         <p className="text-sm text-muted-foreground">
@@ -916,7 +731,102 @@ export function AnalysisView({
         <p className="text-xs text-muted-foreground">{OMI_DATA_META.attribution}</p>
       </section>
 
-      <Separator />
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
+        <h2 className="font-display text-xl font-semibold">Conservatoria</h2>
+        <p className="text-sm text-muted-foreground">
+          Omanikku ja hüpoteeki (ipoteca) automaatselt ei loeta. Ava
+          registri immobiliari käsitsi.
+        </p>
+        <a
+          href={conservatoriaUrl()}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ variant: "outline" })}
+        >
+          Ava visure ipotecarie
+        </a>
+      </section>
+
+      <CatastoCheckTool
+        advertisedM2={listing.area}
+        catastoUrl={catastoUrl()}
+        geoportaleUrl={geoLink}
+        wfsBboxUrl={liveMeta.wfsBbox}
+      />
+      </>
+      ) : null}
+
+      {objectTab === "analysis" ? (
+      <>
+      <section
+        id="return"
+        className="ff-panel space-y-4 border-[color-mix(in_srgb,var(--go)_28%,white)] bg-[color-mix(in_srgb,var(--go)_7%,white)] p-5 sm:p-6"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--go)]">
+              Estimated return · hinnanguline tootlus
+            </p>
+            <p
+              className={`font-display text-5xl font-bold tracking-tight tabular-nums sm:text-6xl ${
+                (estimatedReturn ?? 0) >= 0.06
+                  ? "text-[var(--go)]"
+                  : (estimatedReturn ?? 0) > 0
+                    ? "text-foreground"
+                    : "text-destructive"
+              }`}
+            >
+              {estimatedReturn != null ? formatPct(estimatedReturn) : "—"}
+            </p>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Neto pärast sulgemiskulusid
+              {closingRatio != null || closing.totalPct
+                ? ` (${formatPct(effectiveClosingRatio)})`
+                : ""}
+              . Aastane neto üür ~{formatEuro(estimatedReturnAnnual)} · CoC{" "}
+              {coc != null ? formatPct(coc) : "—"} · cash flow{" "}
+              <span className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
+                {formatEuro(flow, true)}/kuu
+              </span>
+              .
+            </p>
+          </div>
+          <span
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${verdictTone}`}
+          >
+            {memo.verdict} · {memo.score}/100
+          </span>
+        </div>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="ff-stat-tile bg-white/80">
+            <dt>CoC</dt>
+            <dd>{coc != null ? formatPct(coc) : "—"}</dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cash flow</dt>
+            <dd className={flow >= 0 ? "text-[var(--go)]" : "text-destructive"}>
+              {formatEuro(flow, true)}
+            </dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cap rate</dt>
+            <dd>{cap != null ? formatPct(cap) : "—"}</dd>
+          </div>
+          <div className="ff-stat-tile bg-white/80">
+            <dt>Cash needed</dt>
+            <dd>{formatEuro(cashIn)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <MaoDealAnalyzer
+        arv={arvValue ?? 0}
+        area={listing.area}
+        askingPrice={listing.price}
+        region={regionHint}
+        defaultIntensity={listing.needsRenovation ? "major" : "medium"}
+        ltv={ltv}
+      />
 
       <section id="ost" className="ff-panel space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Ostupakkumine</h2>
@@ -1034,14 +944,16 @@ export function AnalysisView({
           />
         </dl>
         <p className="text-xs text-muted-foreground">
-          Remont tuleb all olevast „Remont“ plokist; sulgemiskulud uuenevad
-          „Kõik sulgemiskulud“ tööriistast. Cap rate = NOI (üürireserviga) /
-          ostupakkumine; CoC = 12 × rahavoog / cash needed.
+          Remont tuleb „Remont“ vahelehelt; sulgemiskulud uuenevad
+          „Tootlus & kulud“ tööriistadest. Cap rate = NOI / ostupakkumine;
+          CoC = 12 × rahavoog / cash needed.
         </p>
       </section>
+      </>
+      ) : null}
 
-      <Separator />
-
+      {objectTab === "yield" ? (
+      <>
       <div id="kulud" className="scroll-mt-20 space-y-6">
       <PurchaseCostsTool
         defaultPrice={offer}
@@ -1056,13 +968,6 @@ export function AnalysisView({
         defaultPurchasePrice={offer}
         defaultDocumentedCosts={closingTotal ?? closing.total}
         defaultYears={3}
-      />
-
-      <CatastoCheckTool
-        advertisedM2={listing.area}
-        catastoUrl={catastoUrl()}
-        geoportaleUrl={geoLink}
-        wfsBboxUrl={liveMeta.wfsBbox}
       />
       </div>
 
@@ -1112,13 +1017,15 @@ export function AnalysisView({
           {closingAllIn != null || closing.total > 0
             ? ` (kokku ${formatEuro(effectiveClosingTotal)}, all-in ${formatEuro(closingAllIn ?? closing.allInCost)})`
             : ""}
-          — vt ülal „Kõik sulgemiskulud“ ja „Ost, reno ja rahastus“.
+          — vt sulgemiskulud ülal ja „Analüüs & MAO“ cash needed.
         </p>
       </section>
+      </>
+      ) : null}
 
-      <Separator />
-
-      <section className="space-y-3">
+      {objectTab === "reno" ? (
+      <>
+      <section className="ff-panel space-y-3 p-5 sm:p-6">
         <h2 className="text-lg font-medium">
           Piirkondlikud hinnakirjad (Prezzari Regionali)
         </h2>
@@ -1272,24 +1179,8 @@ export function AnalysisView({
           <strong>{formatEuro(afterReno ?? 0, true)}</strong>
         </p>
       </section>
-
-      <Separator />
-
-      <section className="ff-panel space-y-3 p-5 sm:p-6">
-        <h2 className="font-display text-xl font-semibold">Conservatoria</h2>
-        <p className="text-sm text-muted-foreground">
-          Omanikku ja hüpoteeki (ipoteca) automaatselt ei loeta. Ava
-          registri immobiliari käsitsi.
-        </p>
-        <a
-          href={conservatoriaUrl()}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          Ava visure ipotecarie
-        </a>
-      </section>
+      </>
+      ) : null}
     </div>
   );
 }
