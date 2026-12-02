@@ -462,6 +462,7 @@ export function AnalysisView({
         askingPrice={listing.price}
         region={regionHint}
         defaultIntensity={listing.needsRenovation ? "major" : "medium"}
+        ltv={ltv}
       />
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -537,7 +538,7 @@ export function AnalysisView({
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
-                  { href: "#mao", label: "Arvutan MAO pakkumise", hint: "70% × ARV − reno − kasum" },
+                  { href: "#mao", label: "Arvutan maksimaalse ostuhinna", hint: "ARV − reno − tehing − finants − kasum" },
                   { href: "#ost", label: "Ostan / teen pakkumise", hint: "90% offer + closing" },
                   { href: "#tootlus", label: "Hoian üürile", hint: "Cash flow · CoC · cap rate" },
                   { href: "#remont", label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },

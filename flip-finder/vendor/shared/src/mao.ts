@@ -1,6 +1,8 @@
+import { acquisitionCosts } from "./acquisition-costs";
+import { LOAN_LTV, loanPrincipal } from "./calc";
 import { capitalRenoPerM2ForRegion } from "./prezzari-regionali";
 
-/** Classic US flip "70% rule" — MAO ceiling vs ARV before reno & profit. */
+/** @deprecated Prefer residual MAO; kept for older UI copy. */
 export const MAO_ARV_RATIO = 0.7;
 
 export type RenoIntensity = "light" | "medium" | "major";
@@ -50,34 +52,141 @@ export function renoCostForIntensity(input: {
   };
 }
 
+export type MaoCostSplit = {
+  /** Notar + riigilõivud + maakler + muud sulgemiskulud (ilma laenuta). */
+  transactionCosts: number;
+  /** Hüpoteegi/panga sulgemiskulud (finantseerimine). */
+  financingCosts: number;
+  taxesTotal: number;
+  notaryTotal: number;
+  agencyTotal: number;
+  otherTotal: number;
+  mortgageClosingTotal: number;
+};
+
+/** Split Italian closing costs into tehing vs finantseerimine at a given price. */
+export function maoCostSplitAtPrice(input: {
+  purchasePrice: number;
+  ltv?: number;
+  includeAgency?: boolean;
+  includeForeignExtras?: boolean;
+}): MaoCostSplit {
+  const purchasePrice = Math.max(0, input.purchasePrice || 0);
+  const ltv = input.ltv ?? LOAN_LTV;
+  const loanAmount = loanPrincipal(purchasePrice, ltv);
+  const acq = acquisitionCosts({
+    purchasePrice,
+    profile: "seconda-casa",
+    includeAgency: input.includeAgency !== false,
+    loanAmount,
+    includeForeignExtras: input.includeForeignExtras !== false,
+  });
+  return {
+    transactionCosts:
+      acq.taxesTotal + acq.notaryTotal + acq.agencyTotal + acq.otherTotal,
+    financingCosts: acq.mortgageClosingTotal,
+    taxesTotal: acq.taxesTotal,
+    notaryTotal: acq.notaryTotal,
+    agencyTotal: acq.agencyTotal,
+    otherTotal: acq.otherTotal,
+    mortgageClosingTotal: acq.mortgageClosingTotal,
+  };
+}
+
 /**
- * Maximum Allowable Offer:
- * MAO = ARV × 0.7 − renovation − desired profit (or wholesale fee).
+ * Maksimaalne ostuhind (MAO):
+ * ARV − remondikulu − tehingukulud − finantseerimiskulu − soovitud netokasum
+ *
+ * Tehingu- ja finantseerimiskulud sõltuvad ostuhinnast, seega lahendatakse
+ * iteratiivselt (või kasutatakse käsitsi üle kirjutatud summasid).
  */
 export function maximumAllowableOffer(input: {
   arv: number;
   renovationCost: number;
   desiredProfit: number;
-  arvRatio?: number;
+  /** Seed price for cost iteration (asking / prior offer). */
+  costBasePrice?: number;
+  ltv?: number;
+  includeAgency?: boolean;
+  /** Manual override — notar, riigilõiv, maakler (+ muu sulgemine). */
+  transactionCosts?: number;
+  /** Manual override — panga/hüpoteegi kulud. */
+  financingCosts?: number;
 }): {
   mao: number;
-  arvCap: number;
+  arv: number;
   renovationCost: number;
+  transactionCosts: number;
+  financingCosts: number;
   desiredProfit: number;
-  ratio: number;
+  taxesTotal: number;
+  notaryTotal: number;
+  agencyTotal: number;
+  otherTotal: number;
+  mortgageClosingTotal: number;
 } {
-  const ratio = input.arvRatio ?? MAO_ARV_RATIO;
   const arv = Number.isFinite(input.arv) ? Math.max(0, input.arv) : 0;
   const reno = Math.max(0, input.renovationCost || 0);
   const profit = Math.max(0, input.desiredProfit || 0);
-  const arvCap = Math.round(arv * ratio);
-  const mao = Math.round(arvCap - reno - profit);
+  const ltv = input.ltv ?? LOAN_LTV;
+  const includeAgency = input.includeAgency !== false;
+
+  let price = Math.max(
+    0,
+    input.costBasePrice != null && Number.isFinite(input.costBasePrice)
+      ? Math.max(0, input.costBasePrice)
+      : arv - reno - profit,
+  );
+
+  let split = maoCostSplitAtPrice({
+    purchasePrice: price,
+    ltv,
+    includeAgency,
+  });
+  let transaction =
+    input.transactionCosts != null
+      ? Math.max(0, input.transactionCosts)
+      : split.transactionCosts;
+  let financing =
+    input.financingCosts != null
+      ? Math.max(0, input.financingCosts)
+      : split.financingCosts;
+  let mao = Math.round(arv - reno - transaction - financing - profit);
+
+  const hasOverride =
+    input.transactionCosts != null || input.financingCosts != null;
+
+  if (!hasOverride) {
+    for (let i = 0; i < 8; i++) {
+      price = Math.max(0, mao);
+      split = maoCostSplitAtPrice({
+        purchasePrice: price > 0 ? price : arv * 0.7,
+        ltv,
+        includeAgency,
+      });
+      transaction = split.transactionCosts;
+      financing = split.financingCosts;
+      const next = Math.round(arv - reno - transaction - financing - profit);
+      if (Math.abs(next - mao) <= 1) {
+        mao = next;
+        break;
+      }
+      mao = next;
+    }
+  }
+
   return {
     mao,
-    arvCap,
+    arv: Math.round(arv),
     renovationCost: Math.round(reno),
+    transactionCosts: Math.round(transaction),
+    financingCosts: Math.round(financing),
     desiredProfit: Math.round(profit),
-    ratio,
+    taxesTotal: split.taxesTotal,
+    notaryTotal: split.notaryTotal,
+    agencyTotal: split.agencyTotal,
+    otherTotal: split.otherTotal,
+    mortgageClosingTotal: split.mortgageClosingTotal,
   };
 }
 
