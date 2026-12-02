@@ -1,0 +1,46 @@
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-soft) 80%, transparent);
+  border: 1px solid var(--line);
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.value {
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neutral .value {
+  color: var(--text);
+}
+
+.good .value {
+  color: var(--brand-deep);
+}
+
+[data-theme='dark'] .good .value {
+  color: var(--good);
+}
+
+.warn .value {
+  color: var(--warn);
+}
+
+.muted .value {
+  color: var(--text-muted);
+}

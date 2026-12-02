@@ -7,6 +7,10 @@ gen_import_dev.go
 __pycache__
 .idea
 node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env*.local
 
 # ivxv-admin
 /build
