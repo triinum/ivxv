@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authAllowlistConfigured } from "@/lib/auth-allowlist";
 import {
   googleConfigured,
   googleRedirectUri,
@@ -9,8 +10,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const ready = googleConfigured() && authAllowlistConfigured();
   return NextResponse.json({
-    googleOAuthConfigured: googleConfigured(),
+    googleOAuthConfigured: ready,
+    authAllowlistConfigured: authAllowlistConfigured(),
     redirectUri: googleConfigured() ? googleRedirectUri() : null,
     fingerprint: oauthConfigFingerprint(),
   });

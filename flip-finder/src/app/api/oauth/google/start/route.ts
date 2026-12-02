@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authAllowlistConfigured } from "@/lib/auth-allowlist";
 import { beginGoogleOAuth, googleConfigured, webAppUrl } from "@/lib/google-oauth";
 
 export const runtime = "nodejs";
@@ -10,6 +11,13 @@ export async function GET() {
     return NextResponse.redirect(
       `${base}/postkast?login=error&reason=${encodeURIComponent(
         "Google sisselogimine pole seadistatud. Lisa GOOGLE_CLIENT_ID ja GOOGLE_CLIENT_SECRET.",
+      )}`,
+    );
+  }
+  if (!authAllowlistConfigured()) {
+    return NextResponse.redirect(
+      `${base}/postkast?login=error&reason=${encodeURIComponent(
+        "Google sisselogimine on lukus: sea AUTH_ALLOWED_EMAILS (lubatud e-postid).",
       )}`,
     );
   }

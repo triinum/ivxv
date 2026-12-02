@@ -242,12 +242,13 @@ export function UserEmailSetup({
       </a>
       {!me?.googleOAuthConfigured ? (
         <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-          Google OAuth saladused puuduvad veel (
+          Google sisselogimine vajab saladusi (
           <code className="text-xs">GOOGLE_CLIENT_ID</code>,{" "}
           <code className="text-xs">GOOGLE_CLIENT_SECRET</code>,{" "}
-          <code className="text-xs">SESSION_SECRET</code>). Nupp viib veateateni,
-          kuni need on seatud — seniks saad e-posti salvestada allpool
-          brauserisse.
+          <code className="text-xs">SESSION_SECRET</code>) ja lubatud e-poste (
+          <code className="text-xs">AUTH_ALLOWED_EMAILS</code>). Nupp viib
+          veateateni, kuni need on seatud — seniks saad e-posti salvestada
+          allpool brauserisse.
         </p>
       ) : null}
 

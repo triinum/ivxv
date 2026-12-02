@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseWish, type Wish } from "@flip-finder/shared";
 import type { NotifyMinTier } from "@flip-finder/shared";
-import { resolveViewer } from "@/lib/auth";
+import { authAllowlistConfigured, resolveViewer } from "@/lib/auth";
 import { googleConfigured, googleRedirectUri } from "@/lib/google-oauth";
 import { isValidEmail } from "@/lib/user-prefs";
 import {
@@ -38,16 +38,16 @@ function publicUser(user: StoredUser, simulated?: boolean) {
 
 export async function GET(request: Request) {
   const viewer = await resolveViewer(request);
+  const googleReady = googleConfigured() && authAllowlistConfigured();
   if (!viewer) {
     return NextResponse.json(
       {
         authenticated: false,
         user: null,
-        googleOAuthConfigured: googleConfigured(),
-        googleLoginUrl: googleConfigured()
-          ? "/api/oauth/google/start"
-          : null,
+        googleOAuthConfigured: googleReady,
+        googleLoginUrl: googleReady ? "/api/oauth/google/start" : null,
         googleRedirectUri: googleConfigured() ? googleRedirectUri() : null,
+        authAllowlistConfigured: authAllowlistConfigured(),
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -65,11 +65,10 @@ export async function GET(request: Request) {
     {
       authenticated: true,
       user: publicUser(user, viewer.simulated),
-      googleOAuthConfigured: googleConfigured(),
-      googleLoginUrl: googleConfigured()
-        ? "/api/oauth/google/start"
-        : null,
+      googleOAuthConfigured: googleReady,
+      googleLoginUrl: googleReady ? "/api/oauth/google/start" : null,
       googleRedirectUri: googleConfigured() ? googleRedirectUri() : null,
+      authAllowlistConfigured: authAllowlistConfigured(),
     },
     { headers: { "cache-control": "private, no-store" } },
   );

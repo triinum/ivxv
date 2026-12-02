@@ -1,4 +1,8 @@
 import {
+  authAllowlistConfigured,
+  isGoogleEmailAllowed,
+} from "@/lib/auth-allowlist";
+import {
   readSessionCookie,
   verifySession,
   type SessionUser,
@@ -63,12 +67,22 @@ async function fromCursorIdentity(
   }
 }
 
+/**
+ * Signed-in viewer for privileged routes (inbox, IMAP, paid APIs).
+ * Google sessions require AUTH_ALLOWED_EMAILS; Cursor identity is
+ * platform-gated for private/team apps.
+ */
 export async function resolveViewer(
   request: Request,
 ): Promise<AuthViewer | null> {
   const token = readSessionCookie(request.headers.get("cookie"));
   const session = verifySession(token);
   if (session) {
+    if (session.provider === "google") {
+      if (!isGoogleEmailAllowed(session.email)) {
+        return null;
+      }
+    }
     let stored: StoredUser | null = await getUser(session.sub);
     if (!stored) {
       stored = await upsertUser({
@@ -77,6 +91,9 @@ export async function resolveViewer(
         name: session.name,
         provider: session.provider,
       });
+    }
+    if (stored.provider === "google" && !isGoogleEmailAllowed(stored.email)) {
+      return null;
     }
     return {
       sub: stored.sub,
@@ -89,5 +106,7 @@ export async function resolveViewer(
 
   return fromCursorIdentity(request);
 }
+
+export { authAllowlistConfigured, isGoogleEmailAllowed };
 
 export type { SessionUser };

@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  authAllowlistConfigured,
+  isGoogleEmailAllowed,
+} from "@/lib/auth-allowlist";
 import { finishGoogleOAuth, webAppUrl } from "@/lib/google-oauth";
 import { sessionCookieHeader, signSession } from "@/lib/session";
 import { upsertUser } from "@/lib/user-store";
@@ -25,7 +29,21 @@ export async function GET(request: Request) {
     );
   }
   try {
+    if (!authAllowlistConfigured()) {
+      return NextResponse.redirect(
+        `${base}/postkast?login=error&reason=${encodeURIComponent(
+          "Google sisselogimine on lukus: sea AUTH_ALLOWED_EMAILS (lubatud e-postid).",
+        )}`,
+      );
+    }
     const profile = await finishGoogleOAuth(code, state);
+    if (!isGoogleEmailAllowed(profile.email)) {
+      return NextResponse.redirect(
+        `${base}/postkast?login=error&reason=${encodeURIComponent(
+          "See Google konto ei ole lubatud. Lisa e-post AUTH_ALLOWED_EMAILS nimekirja.",
+        )}`,
+      );
+    }
     await upsertUser({
       sub: profile.sub,
       email: profile.email,
