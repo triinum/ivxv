@@ -1,0 +1,38 @@
+.badge {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.sm {
+  min-width: 36px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.md {
+  min-width: 52px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 16px;
+}
+
+.high {
+  color: #04120f;
+  background: var(--good);
+}
+
+.mid {
+  color: #1a1405;
+  background: var(--warn);
+}
+
+.low {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-soft) 90%, #000);
+  border-color: var(--line);
+}
