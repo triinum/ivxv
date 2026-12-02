@@ -2,6 +2,7 @@
 
 import type { EnrichedListing, ListingFilters } from '@/modules/listings';
 import { FilterBar } from './FilterBar';
+import { KvEeImportForm } from './KvEeImportForm';
 import { ListingList } from './ListingList';
 import styles from './SideDrawer.module.css';
 
@@ -11,6 +12,7 @@ interface SideDrawerProps {
   selectedId: string | null;
   onFiltersChange: (next: ListingFilters) => void;
   onSelect: (id: string) => void;
+  onImported: (deal: EnrichedListing) => void;
 }
 
 export function SideDrawer({
@@ -19,6 +21,7 @@ export function SideDrawer({
   selectedId,
   onFiltersChange,
   onSelect,
+  onImported,
 }: SideDrawerProps) {
   return (
     <aside className={styles.drawer} aria-label="Pakkumiste nimekiri">
@@ -26,6 +29,7 @@ export function SideDrawer({
         <h2>Deal pipeline</h2>
         <p>Filtreeri MAO, remondi ja skoori järgi</p>
       </div>
+      <KvEeImportForm onImported={onImported} />
       <FilterBar filters={filters} onChange={onFiltersChange} />
       <div className={styles.scroll}>
         <ListingList

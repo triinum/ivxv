@@ -12,3 +12,9 @@ export type {
   EnrichedListing,
   ListingFilters,
 } from './types';
+export {
+  importFromKvEe,
+  parseKvEePaste,
+  parseKvEeUrl,
+} from './kvEe';
+export type { KvEeImportResult } from './kvEe';

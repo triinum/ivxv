@@ -18,7 +18,8 @@ interface DealWorkspaceProps {
   deals: EnrichedListing[];
 }
 
-export function DealWorkspace({ deals }: DealWorkspaceProps) {
+export function DealWorkspace({ deals: initialDeals }: DealWorkspaceProps) {
+  const [deals, setDeals] = useState(initialDeals);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [filters, setFilters] = useState<ListingFilters>(DEFAULT_LISTING_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -35,6 +36,16 @@ export function DealWorkspace({ deals }: DealWorkspaceProps) {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
+  }
+
+  function handleImported(deal: EnrichedListing) {
+    setDeals((current) => {
+      const without = current.filter(
+        (item) => item.listing.id !== deal.listing.id,
+      );
+      return [deal, ...without];
+    });
+    setSelectedId(deal.listing.id);
   }
 
   return (
@@ -56,6 +67,7 @@ export function DealWorkspace({ deals }: DealWorkspaceProps) {
         selectedId={selected?.listing.id ?? null}
         onFiltersChange={setFilters}
         onSelect={setSelectedId}
+        onImported={handleImported}
       />
       <DetailPanel item={selected} onClose={() => setSelectedId(null)} />
     </main>

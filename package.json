@@ -10,7 +10,7 @@
     "lint": "next lint",
     "check:flipping": "tsx src/modules/flipping/check.ts",
     "test:flipping": "tsx src/modules/flipping/maoCalculator.test.ts && tsx src/modules/flipping/apartmentScore.test.ts",
-    "test:listings": "tsx src/modules/listings/filterListings.test.ts"
+    "test:listings": "tsx src/modules/listings/filterListings.test.ts && tsx src/modules/listings/kvEe/parseKvEePaste.test.ts"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
