@@ -10,6 +10,15 @@ export const CAPITAL_RENO_PER_M2 = 900;
 export const LOAN_LTV = 0.7;
 export const LOAN_RATE = 0.04;
 export const LOAN_YEARS = 25;
+/**
+ * Default vacancy during hold / rental (Italy residential).
+ * Replaces the old flat YIELD_RESERVE for operating math.
+ */
+export const VACANCY_RATE = 0.05;
+/**
+ * @deprecated Prefer VACANCY_RATE + explicit maintenance €/month.
+ * Kept as a coarse fallback (= vacancy + opex lump) for older call sites.
+ */
 export const YIELD_RESERVE = 0.15;
 /**
  * Investor / second-home purchase costs in Italy:
@@ -35,13 +44,67 @@ export function grossYield(rent: number, price: number): number | null {
   return (rent * 12) / price;
 }
 
-export function netYield(rent: number, price: number): number | null {
-  if (!price) return null;
-  return (rent * 12 * (1 - YIELD_RESERVE)) / (price * (1 + ACQUISITION_COST));
+/** Contract rent after vacancy (empty months / turnover). */
+export function effectiveGrossRent(
+  rent: number,
+  vacancyRate: number = VACANCY_RATE,
+): number {
+  const v = Math.min(1, Math.max(0, vacancyRate || 0));
+  return Math.max(0, rent) * (1 - v);
 }
 
-export function paybackYears(rent: number, price: number): number | null {
-  const annual = rent * 12;
+/**
+ * Monthly NOI before debt: rent × (1 − vacancy) − maintenance (spese / hooldus).
+ */
+export function operatingIncomeMonthly(
+  rent: number,
+  maintenance: number = 0,
+  vacancyRate: number = VACANCY_RATE,
+): number {
+  return effectiveGrossRent(rent, vacancyRate) - Math.max(0, maintenance || 0);
+}
+
+export function noiAnnual(
+  rent: number,
+  maintenance: number = 0,
+  vacancyRate: number = VACANCY_RATE,
+): number {
+  return operatingIncomeMonthly(rent, maintenance, vacancyRate) * 12;
+}
+
+/**
+ * Net yield on all-in purchase: annual NOI / (price × (1 + closing)).
+ * Pass maintenance (€/kuu) and vacancy so hold-period opex is in the yield.
+ */
+export function netYield(
+  rent: number,
+  price: number,
+  opts?: {
+    vacancyRate?: number;
+    maintenance?: number;
+    acquisitionCostRatio?: number;
+  },
+): number | null {
+  if (!price) return null;
+  const annual = noiAnnual(
+    rent,
+    opts?.maintenance ?? 0,
+    opts?.vacancyRate ?? VACANCY_RATE,
+  );
+  const closing = opts?.acquisitionCostRatio ?? ACQUISITION_COST;
+  return annual / (price * (1 + closing));
+}
+
+export function paybackYears(
+  rent: number,
+  price: number,
+  opts?: { vacancyRate?: number; maintenance?: number },
+): number | null {
+  const annual = noiAnnual(
+    rent,
+    opts?.maintenance ?? 0,
+    opts?.vacancyRate ?? VACANCY_RATE,
+  );
   if (!annual) return null;
   return price / annual;
 }
@@ -118,12 +181,19 @@ export function cashOnCash(
   return annualCashFlow / cashInvested;
 }
 
+/**
+ * Monthly cash flow while rented:
+ * rent × (1 − vacancy) − maintenance − loan payment.
+ */
 export function cashflow(
   rent: number,
   maintenance: number,
   loanPayment: number,
+  vacancyRate: number = VACANCY_RATE,
 ): number {
-  return rent - maintenance - loanPayment;
+  return (
+    operatingIncomeMonthly(rent, maintenance, vacancyRate) - loanPayment
+  );
 }
 
 export function defaultRenoJobs(

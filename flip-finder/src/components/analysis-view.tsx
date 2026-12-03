@@ -18,20 +18,24 @@ import {
   compareListingToOmi,
   defaultRenoJobs,
   downPayment,
+  effectiveGrossRent,
   estimateArv,
   grossYield,
   loanPaymentFor,
   loanPrincipal,
   materialCostBreakdown,
   monthlyRent,
+  netYield,
+  noiAnnual,
   offerPrice,
+  operatingIncomeMonthly,
   paybackYears,
   profitAfterReno,
   profitIfArv,
   selectedRenoTotal,
   prezzarioForRegion,
   capitalRenoPerM2ForRegion,
-  YIELD_RESERVE,
+  VACANCY_RATE,
   LOAN_LTV,
   LOAN_RATE,
   LOAN_YEARS,
@@ -79,6 +83,9 @@ export function AnalysisView({
 }) {
   const [arvOverride, setArvOverride] = useState<string | null>(null);
   const [maintenance, setMaintenance] = useState("0");
+  const [vacancyPct, setVacancyPct] = useState(
+    String(Math.round(VACANCY_RATE * 1000) / 10),
+  );
   const [ltvPct, setLtvPct] = useState(String(Math.round(LOAN_LTV * 100)));
   const [loanRatePct, setLoanRatePct] = useState(
     String(Math.round(LOAN_RATE * 10000) / 100),
@@ -200,7 +207,14 @@ export function AnalysisView({
   const financed = loanPrincipal(offer, ltv);
   const loan = loanPaymentFor(offer, ltv, loanRate, years);
   const maint = Number(maintenance.replace(",", ".")) || 0;
-  const flow = cashflow(rent, maint, loan);
+  const vacancy =
+    Math.min(
+      1,
+      Math.max(0, (Number(vacancyPct.replace(",", ".")) || VACANCY_RATE * 100) / 100),
+    );
+  const rentAfterVacancy = effectiveGrossRent(rent, vacancy);
+  const noiMonthly = operatingIncomeMonthly(rent, maint, vacancy);
+  const flow = cashflow(rent, maint, loan, vacancy);
   const afterReno = profitAfterReno(arvValue, offer, renoTotal);
   const closing = useMemo(
     () =>
@@ -222,16 +236,19 @@ export function AnalysisView({
     purchaseCosts: effectiveClosingTotal,
     rehabCosts: renoTotal,
   });
-  const noiAnnual = (rent - maint) * 12 * (1 - YIELD_RESERVE);
-  const cap = capRate(noiAnnual, offer);
+  const noiYear = noiAnnual(rent, maint, vacancy);
+  const cap = capRate(noiYear, offer);
   const coc = cashOnCash(flow * 12, cashIn);
   const gross = grossYield(rent, listing.price);
-  const net =
-    listing.price > 0
-      ? (rent * 12 * (1 - YIELD_RESERVE)) /
-        (listing.price * (1 + effectiveClosingRatio))
-      : null;
-  const payback = paybackYears(rent, listing.price);
+  const net = netYield(rent, listing.price, {
+    vacancyRate: vacancy,
+    maintenance: maint,
+    acquisitionCostRatio: effectiveClosingRatio,
+  });
+  const payback = paybackYears(rent, listing.price, {
+    vacancyRate: vacancy,
+    maintenance: maint,
+  });
   const insights = useMemo(
     () =>
       buildItalyInsights(listing, {
@@ -350,8 +367,7 @@ export function AnalysisView({
       ? Math.round(arvValue / listing.area)
       : null;
   const estimatedReturn = net;
-  const estimatedReturnAnnual =
-    rent * 12 * (1 - YIELD_RESERVE);
+  const estimatedReturnAnnual = noiYear;
   const quickAnswer = `Estimated return (neto tootlus) on ${estimatedReturn != null ? formatPct(estimatedReturn) : "—"}${coc != null ? ` · CoC ${formatPct(coc)}` : ""} · rahavoog ${formatEuro(flow, true)}/kuu. ${listing.address} (${formatRooms(listing.rooms)}, ${formatArea(listing.area)}) kuulub ${formatEuro(listing.price)} (${listingPerM2.toLocaleString("et-EE")} €/m²); pakkumine 90% = ${formatEuro(offer)}. Cash needed ~${formatEuro(cashIn)}; ARV pärast reno ${formatEuro(arvValue ?? 0)}. ${memo.summary}`;
 
   const italyFlags = useMemo(
@@ -981,7 +997,47 @@ export function AnalysisView({
             ? " (üüri ei antud — kasutatud piirkonna OMI keskpunkti)"
             : ""}
         </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="vacancy">Vacancy / tühjus (%)</Label>
+            <Input
+              id="vacancy"
+              inputMode="decimal"
+              value={vacancyPct}
+              onChange={(e) => setVacancyPct(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Vaikimisi {Math.round(VACANCY_RATE * 1000) / 10}% — tühjad kuud /
+              üürniku vahetus.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="hooldus">Maintenance / spese kuus (€)</Label>
+            <Input
+              id="hooldus"
+              inputMode="decimal"
+              value={maintenance}
+              onChange={(e) => setMaintenance(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Spese condominiali + hooldus hold-perioodil.
+            </p>
+          </div>
+        </div>
         <dl className="space-y-2 text-sm">
+          <Row label="Bruto üür / kuu" value={formatEuro(rent, true)} />
+          <Row
+            label={`Pärast vacancy (${formatPct(vacancy)})`}
+            value={formatEuro(rentAfterVacancy, true)}
+          />
+          <Row
+            label="− maintenance"
+            value={`− ${formatEuro(maint, true)}`}
+          />
+          <Row
+            label="NOI / kuu (enne laenu)"
+            value={formatEuro(noiMonthly, true)}
+          />
           <Row label="Brutotootlus" value={gross != null ? formatPct(gross) : "—"} />
           <Row
             label="Netotootlus"
@@ -992,15 +1048,6 @@ export function AnalysisView({
             value={payback != null ? `${payback.toLocaleString("et-EE", { maximumFractionDigits: 1 })} a` : "—"}
           />
         </dl>
-        <div className="space-y-2 pt-2">
-          <Label htmlFor="hooldus">Spese condominiali / hooldus kuus</Label>
-          <Input
-            id="hooldus"
-            inputMode="decimal"
-            value={maintenance}
-            onChange={(e) => setMaintenance(e.target.value)}
-          />
-        </div>
         <p className="text-sm">
           Mutuo ({Math.round(ltv * 100)}%, {(loanRate * 100).toLocaleString("et-EE", { maximumFractionDigits: 2 })}%, {years} a):{" "}
           {formatEuro(loan, true)}
@@ -1012,12 +1059,13 @@ export function AnalysisView({
           <Row label="Cash needed" value={formatEuro(cashIn)} />
         </dl>
         <p className="text-xs text-muted-foreground">
-          Rahavoog = üür − spese − laenumakse. Netotootlus arvestab sulgemiskulusid{" "}
+          Üüri ajal: rahavoog = üür × (1 − vacancy) − maintenance − laenumakse.
+          Netotootlus / cap rate kasutavad sama NOI-d; sulgemiskulud{" "}
           {formatPct(effectiveClosingRatio)}
           {closingAllIn != null || closing.total > 0
             ? ` (kokku ${formatEuro(effectiveClosingTotal)}, all-in ${formatEuro(closingAllIn ?? closing.allInCost)})`
             : ""}
-          — vt sulgemiskulud ülal ja „Analüüs & MAO“ cash needed.
+          .
         </p>
       </section>
       </>

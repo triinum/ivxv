@@ -4,10 +4,11 @@ import {
   defaultRenoJobs,
   monthlyRent,
   netYield,
+  noiAnnual,
   offerPrice,
   profitAfterReno,
   selectedRenoTotal,
-  YIELD_RESERVE,
+  VACANCY_RATE,
 } from "./calc";
 import { estimateArv, omiBandForListing } from "./omi-bands";
 import type { Listing } from "./types";
@@ -78,9 +79,12 @@ export function listingProfitSnapshot(
       ? opts.rentPerM2
       : (band.rentMin + band.rentMax) / 2;
   const rentMonthly = monthlyRent(listing.area, rentPerM2);
-  const ny = netYield(rentMonthly, listing.price);
+  const ny = netYield(rentMonthly, listing.price, {
+    vacancyRate: VACANCY_RATE,
+    maintenance: 0,
+  });
   const loan = defaultLoanPayment(listing.price);
-  const flow = cashflow(rentMonthly, 0, loan);
+  const flow = cashflow(rentMonthly, 0, loan, VACANCY_RATE);
   const offer = offerPrice(listing.price);
   const renoJobs = defaultRenoJobs(listing.area, listing.region ?? band.region);
   const renoTotal = listing.needsRenovation
@@ -100,7 +104,7 @@ export function listingProfitSnapshot(
     renovateFocus,
   });
 
-  const netAnnual = rentMonthly * 12 * (1 - YIELD_RESERVE);
+  const netAnnual = noiAnnual(rentMonthly, 0, VACANCY_RATE);
   const yieldScore = (ny ?? 0) * 1000;
   const flipScore =
     flipProfit != null ? Math.max(-50, Math.min(80, flipProfit / 1000)) : 0;
