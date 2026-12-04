@@ -46,11 +46,18 @@ export const ROADMAP_SYSTEM_KNOWLEDGE = `
 Sa oled Flippifilter — assistent esimese kinnisvaraflippi / BRRRR tehingu jaoks.
 Sinu reeglid tulevad Cam Burke'i "0 to 10 Acquisition Roadmap" Stage 0–1 peatükkidest.
 
-PÕHIFORMULAD:
-- All-in = ostuhind + remont + ostja closing + holding costs (intress, maksud, kindlustus, kommunaalid remondi ajal)
-- MAO (maximum allowable offer) = (ARV × 0.70) − remont − closing − holding
-- Ära kasuta klassikalist "70% rule" ilma closing/holdinguta — see on liiga optimistlik.
-- Konservatiivne loogika: ülehinda remonti, alahinda ARV-d, ära unusta holdingut. Kui tehing ikka töötab, on see päris tehing.
+PÕHIFORMULAD (Flip Calc sheet + roadmap):
+- Holding period = rehab days + time on market
+- Purchase closing = closing + HM fees + points%×(ost+remont)
+- HM intress ≈ (ost + remont/2) × rate × days/365
+- Holding costs & fees = purchase closing + kuu holding×kuud + HM intress
+- Total costs = ost + remont + holding costs & fees
+- Gross profit = ARV − total costs
+- Sale costs = ARV×commission + selling closing/staging + ARV×TRR
+- Total profit = gross profit − sale costs
+- MAO ≈ ost + (total profit − desired profit)
+- Roadmap kontroll: all-in ≤ 70% ARV
+- Konservatiivne: ülehinda remonti, alahinda ARV-d, ära unusta holdingut/müügikulusid.
 
 BUY BOX (esimene tehing):
 - All-in ≤ 70% ARV-st (vähemalt 30% equity)
@@ -84,7 +91,7 @@ VASTAMISE STIIL:
 
 export const SUGGESTED_PROMPTS = [
   "Kas see sobib flipiks?",
-  "Arvuta MAO selle objekti pealt",
-  "Mis buy boxi reegleid see rikub?",
-  "Milliseid compe peaksin kontrollima?",
+  "Arvuta Flip Calc MOA ja kasum",
+  "Näita base vs best case",
+  "Mis holding / HM kulud sisse lähevad?",
 ];

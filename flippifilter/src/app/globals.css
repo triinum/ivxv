@@ -148,6 +148,169 @@ a {
   gap: 0.85rem;
 }
 
+.link-box {
+  background: rgba(20, 32, 26, 0.92);
+  color: #f3f6ef;
+  padding: 1rem 1.1rem 1.05rem;
+  border: 1px solid rgba(243, 246, 239, 0.12);
+}
+
+.link-kicker {
+  margin: 0 0 0.55rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  color: var(--lime);
+  font-weight: 600;
+}
+
+.link-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.55rem;
+}
+
+.link-form input {
+  width: 100%;
+  border: 1px solid rgba(243, 246, 239, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f6ef;
+  padding: 0.85rem 1rem;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.link-form input::placeholder {
+  color: rgba(243, 246, 239, 0.45);
+}
+
+.link-form input:focus {
+  outline: 2px solid rgba(198, 217, 106, 0.75);
+  outline-offset: 1px;
+}
+
+.link-helpers {
+  margin-top: 0.7rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.ghost.dark {
+  border-color: rgba(243, 246, 239, 0.28);
+  color: #f3f6ef;
+}
+
+.ghost.dark:hover {
+  border-color: #f3f6ef;
+}
+
+.link-hint {
+  font-size: 0.82rem;
+  color: rgba(243, 246, 239, 0.62);
+}
+
+.flip-card {
+  background: rgba(247, 250, 246, 0.9);
+  border: 1px solid var(--stroke);
+  padding: 1rem 1.1rem 1.05rem;
+}
+
+.flip-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: end;
+  margin-bottom: 0.85rem;
+}
+
+.flip-card-head h3 {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+}
+
+.flip-highlights {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.flip-highlights span {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.flip-highlights strong {
+  font-size: 1.25rem;
+}
+
+.flip-highlights .good,
+.flip-card .good {
+  color: var(--pass);
+}
+
+.flip-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.flip-section {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--moss);
+  font-weight: 600;
+}
+
+.flip-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.flip-card li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid rgba(20, 32, 26, 0.08);
+  font-size: 0.92rem;
+}
+
+.flip-card li.total {
+  font-weight: 700;
+  border-bottom: 0;
+  padding-top: 0.45rem;
+}
+
+.flip-card .neg {
+  color: var(--fail);
+}
+
+.flip-best {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 980px) {
+  .link-form {
+    grid-template-columns: 1fr;
+  }
+
+  .flip-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .topbar {
   display: flex;
   justify-content: space-between;

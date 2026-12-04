@@ -97,20 +97,33 @@ export function ChatPanel({
 
       {underwrite && (
         <div className={`verdict verdict-${underwrite.verdict}`} aria-live="polite">
-          <span className="verdict-kicker">Buy box</span>
+          <span className="verdict-kicker">Flip Calc + buy box</span>
           <strong>{underwrite.verdictLabel}</strong>
-          {underwrite.mao != null && (
-            <span className="verdict-meta">
-              MAO{" "}
-              {new Intl.NumberFormat("et-EE", {
-                style: "currency",
-                currency: "USD",
-                maximumFractionDigits: 0,
-              }).format(underwrite.mao)}
-              {underwrite.allInPctOfArv != null &&
-                ` · All-in ${(underwrite.allInPctOfArv * 100).toFixed(1)}% ARV`}
-            </span>
-          )}
+          <span className="verdict-meta">
+            {underwrite.flipBase && (
+              <>
+                Kasum{" "}
+                {new Intl.NumberFormat("et-EE", {
+                  style: "currency",
+                  currency: "USD",
+                  maximumFractionDigits: 0,
+                }).format(underwrite.flipBase.profit)}
+                {" · "}
+              </>
+            )}
+            {underwrite.mao != null && (
+              <>
+                MOA{" "}
+                {new Intl.NumberFormat("et-EE", {
+                  style: "currency",
+                  currency: "USD",
+                  maximumFractionDigits: 0,
+                }).format(underwrite.mao)}
+              </>
+            )}
+            {underwrite.allInPctOfArv != null &&
+              ` · All-in ${(underwrite.allInPctOfArv * 100).toFixed(1)}% ARV`}
+          </span>
         </div>
       )}
 

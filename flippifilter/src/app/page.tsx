@@ -6,12 +6,12 @@ export default function HomePage() {
       <section className="hero" aria-label="Flippifilter">
         <h1 className="hero-brand">Flippifilter</h1>
         <p className="hero-line">
-          Esimene flipp ilma arvamiseta — avame Cam Burke&apos;i 0→10 roadmapiga
-          ja lase meil objekti PDF-i pealt küsida: kas see sobib flipiks?
+          Kleebi kuulutuse link — nagu DealMachine’is — ja saa Flip Calc’i järgi
+          vastus: kas see sobib flipiks, mis on kasum ja mis on sinu MAO.
         </p>
         <div className="hero-cta">
           <a className="solid" href="#tootuba">
-            Ava roadmap + analüüs
+            Kleebi link
           </a>
           <a className="ghost" href="/guides/0-to-10-roadmap.pdf" target="_blank" rel="noreferrer">
             Roadmap PDF
