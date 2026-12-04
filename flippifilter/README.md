@@ -1,17 +1,34 @@
 # Flippifilter
 
-Esimese kinnisvaraflippi MVP: rakendus avaneb Cam Burke’i *0 to 10 Acquisition Roadmap* PDF-iga. Lisa objekti kuulutuse PDF ja küsi **„Kas see sobib flipiks?“**
+Esimese kinnisvaraflippi MVP. Kleebi kuulutuse **link** (DealMachine-stiilis), laadi PDF või proovi näidist — küsi **„Kas see sobib flipiks?“**
+
+Täielik hetkeseisu prompt: [`PROMPT.md`](./PROMPT.md)
 
 ## Mida MVP teeb
 
-- Avab roadmapi (Stage 0/1 buy box + MAO valem)
-- Võimaldab objekti PDF-i lisamist (või näidisobjekti)
-- Analüüsib teksti buy boxi järgi: all-in ≤ 70% ARV, MAO, remondi suurus, hard no lipud
-- Vestlusliides eesti keeles
+- Lingi kleepimine → listingu tekst → Flip Calc P&L + buy box
+- PDF / roadmap abivahendina
+- Vestlus eesti keeles; valikuline `GEMINI_API_KEY`
 
-Valikuline: kui seatud on `GEMINI_API_KEY`, vastused muutuvad loomulikumaks (reeglimootor jääb fallbackiks).
+## Arvutusloogika (Python)
 
-## Käivitamine
+Canonical calc elab eraldi failides:
+
+| Fail | Sisu |
+|------|------|
+| `python/flip_calc.py` | Flip Calc P&L + MAO |
+| `python/buy_box.py` | Stage 0/1 buy box |
+| `python/extract.py` | Tekstist numbrite parsermine |
+| `python/underwrite.py` | Verdikt + vastuse formaat |
+
+```bash
+cd flippifilter
+python -m unittest python.tests.test_flip_calc -v
+```
+
+Sheet’i näide peab andma holding **11902.05**, profit **33597.95**, MAO **≈103597.95**.
+
+## Käivitamine (UI)
 
 ```bash
 npm install
