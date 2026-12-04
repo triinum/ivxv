@@ -64,6 +64,7 @@ import { CapitalGainsTool } from "@/components/capital-gains-tool";
 import { PurchaseCostsTool } from "@/components/purchase-costs-tool";
 import { CatastoCheckTool } from "@/components/catasto-check-tool";
 import { MaoDealAnalyzer } from "@/components/mao-deal-analyzer";
+import { LoanToValuePanel } from "@/components/loan-to-value-panel";
 import {
   ObjectSummaryBoard,
   type ObjectTabId,
@@ -421,6 +422,9 @@ export function AnalysisView({
         cashNeeded={cashIn}
         equityEur={equityEur}
         equityPct={equityPct}
+        ltv={ltv}
+        loanAmount={financed}
+        monthlyLoan={loan}
         verdict={memo.verdict}
         score={memo.score}
         flags={italyFlags}
@@ -480,8 +484,8 @@ export function AnalysisView({
         <div className="grid gap-2 sm:grid-cols-2">
           {(
             [
-              { id: "analysis" as const, label: "Arvutan maksimaalse ostuhinna", hint: "ARV − reno − tehing − finants − kasum" },
-              { id: "yield" as const, label: "Hoian üürile / kulud", hint: "Cash flow · CoC · sulgemine" },
+              { id: "analysis" as const, label: "LTV + maksimaalne ostuhind", hint: "Mutuo LTV · MAO · cash needed" },
+              { id: "yield" as const, label: "Hoian üürile / kulud", hint: "Vacancy · maintenance · CoC" },
               { id: "reno" as const, label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
               { id: "registers" as const, label: "Kontrollin registreid", hint: "Catasto · Conservatoria" },
             ] as const
@@ -844,6 +848,23 @@ export function AnalysisView({
         ltv={ltv}
       />
 
+      <LoanToValuePanel
+        purchasePrice={offer}
+        financed={financed}
+        equityDown={equityDown}
+        ltv={ltv}
+        loanRate={loanRate}
+        years={years}
+        monthlyPayment={loan}
+        ltvPct={ltvPct}
+        loanRatePct={loanRatePct}
+        loanYears={loanYears}
+        onLtvPctChange={setLtvPct}
+        onLoanRatePctChange={setLoanRatePct}
+        onLoanYearsChange={setLoanYears}
+        arv={arvValue}
+      />
+
       <section id="ost" className="ff-panel space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Ostupakkumine</h2>
         <p>
@@ -880,23 +901,20 @@ export function AnalysisView({
         </p>
       </section>
 
-      <Separator />
-
       <section className="ff-panel space-y-4 p-5 sm:p-6">
         <div className="space-y-1">
           <h2 className="font-display text-xl font-semibold">
-            Ost, reno ja rahastus
+            Cash needed
           </h2>
           <p className="text-sm text-muted-foreground">
-            DealCheck-stiilis cash needed: kui palju peab laual olema enne
-            võtmeid.
+            Kui palju peab laual olema enne võtmeid (pärast LTV mutuot).
           </p>
         </div>
 
         <dl className="space-y-2 text-sm">
           <Row label="Ostupakkumine" value={formatEuro(offer)} />
           <Row
-            label={`Miinus mutuo (${Math.round(ltv * 100)}% LTV)`}
+            label={`Miinus mutuo (${formatPct(ltv)} LTV)`}
             value={`− ${formatEuro(financed)}`}
           />
           <Row label="Omafinantseering" value={formatEuro(equityDown)} />
@@ -910,59 +928,10 @@ export function AnalysisView({
             <dd className="tabular-nums">{formatEuro(cashIn)}</dd>
           </div>
         </dl>
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-2">
-            <Label htmlFor="ltv">LTV %</Label>
-            <Input
-              id="ltv"
-              inputMode="decimal"
-              value={ltvPct}
-              onChange={(e) => setLtvPct(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="loan-rate">Intress %</Label>
-            <Input
-              id="loan-rate"
-              inputMode="decimal"
-              value={loanRatePct}
-              onChange={(e) => setLoanRatePct(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="loan-years">Aastaid</Label>
-            <Input
-              id="loan-years"
-              inputMode="numeric"
-              value={loanYears}
-              onChange={(e) => setLoanYears(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <dl className="space-y-2 text-sm">
-          <Row
-            label="Mutuo kuumakse"
-            value={formatEuro(loan, true)}
-          />
-          <Row
-            label="ARV"
-            value={
-              arvValue != null
-                ? `${formatEuro(arvValue)} (${Math.round(arvValue / listing.area).toLocaleString("et-EE")} €/m²)`
-                : "—"
-            }
-          />
-          <Row
-            label="Kasum pärast remonti"
-            value={formatEuro(afterReno ?? 0, true)}
-          />
-        </dl>
         <p className="text-xs text-muted-foreground">
-          Remont tuleb „Remont“ vahelehelt; sulgemiskulud uuenevad
-          „Tootlus & kulud“ tööriistadest. Cap rate = NOI / ostupakkumine;
-          CoC = 12 × rahavoog / cash needed.
+          LTV / intress / tähtaeg üleval „Loan to Value“ plokis. Remont =
+          „Remont“ tab; sulgemiskulud = „Tootlus & kulud“. Cap rate = NOI /
+          ostupakkumine; CoC = 12 × rahavoog / cash needed.
         </p>
       </section>
       </>

@@ -117,6 +117,9 @@ export function ObjectSummaryBoard({
   cashNeeded,
   equityEur,
   equityPct,
+  ltv,
+  loanAmount,
+  monthlyLoan,
   verdict,
   score,
   flags,
@@ -139,6 +142,9 @@ export function ObjectSummaryBoard({
   cashNeeded: number;
   equityEur: number;
   equityPct: number;
+  ltv: number;
+  loanAmount: number;
+  monthlyLoan: number;
   verdict: string;
   score: number;
   flags: ItalyFlag[];
@@ -299,30 +305,31 @@ export function ObjectSummaryBoard({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-[0.7rem] uppercase tracking-wide text-slate-500">
-                Pakkumine 90%
+                LTV
               </p>
               <p className="font-display text-2xl font-bold tabular-nums">
-                {formatEuro(offer)}
+                {formatPct(ltv)}
               </p>
             </div>
             <div>
               <p className="text-[0.7rem] uppercase tracking-wide text-slate-500">
-                Cash needed
+                Mutuo
               </p>
               <p className="font-display text-2xl font-bold tabular-nums">
-                {formatEuro(cashNeeded)}
+                {formatEuro(loanAmount)}
               </p>
             </div>
           </div>
           <div className="mt-3 space-y-1">
+            <MetaRow label="Pakkumine 90%" value={formatEuro(offer)} />
+            <MetaRow
+              label="Kuumakse"
+              value={formatEuro(monthlyLoan, true)}
+            />
+            <MetaRow label="Cash needed" value={formatEuro(cashNeeded)} />
             <MetaRow
               label="MAO (max ost)"
               value={maoHint != null ? formatEuro(Math.max(0, maoHint)) : "—"}
-            />
-            <MetaRow label="Kuulutuse hind" value={formatEuro(listing.price)} />
-            <MetaRow
-              label="ARV − pakkumine"
-              value={formatEuro(arv - offer, true)}
             />
           </div>
           <button
@@ -330,7 +337,7 @@ export function ObjectSummaryBoard({
             onClick={() => onTabChange("analysis")}
             className="mt-3 w-full rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100"
           >
-            Ava MAO analüüs →
+            Ava LTV & MAO →
           </button>
         </section>
 
