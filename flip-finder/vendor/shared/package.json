@@ -1,0 +1,16 @@
+{
+  "name": "@flip-finder/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:calc": "npx tsx verify-calc.mts"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5",
+    "typescript": "^5"
+  }
+}
