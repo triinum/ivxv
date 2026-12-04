@@ -64,7 +64,7 @@ import { CapitalGainsTool } from "@/components/capital-gains-tool";
 import { PurchaseCostsTool } from "@/components/purchase-costs-tool";
 import { CatastoCheckTool } from "@/components/catasto-check-tool";
 import { MaoDealAnalyzer } from "@/components/mao-deal-analyzer";
-import { LoanToValuePanel } from "@/components/loan-to-value-panel";
+import { FinancingLendersSection } from "@/components/financing-lenders-section";
 import {
   ObjectSummaryBoard,
   type ObjectTabId,
@@ -484,10 +484,10 @@ export function AnalysisView({
         <div className="grid gap-2 sm:grid-cols-2">
           {(
             [
-              { id: "analysis" as const, label: "LTV + maksimaalne ostuhind", hint: "Mutuo LTV · MAO · cash needed" },
+              { id: "financing" as const, label: "Kes rahastaks", hint: "ECB intressid · LTV · mutuo" },
+              { id: "analysis" as const, label: "Maksimaalne ostuhind", hint: "MAO · ARV − kulud" },
               { id: "yield" as const, label: "Hoian üürile / kulud", hint: "Vacancy · maintenance · CoC" },
               { id: "reno" as const, label: "Renoveerin ja flipin", hint: "Prezzari + ARV" },
-              { id: "registers" as const, label: "Kontrollin registreid", hint: "Catasto · Conservatoria" },
             ] as const
           ).map((item) => (
             <button
@@ -848,23 +848,6 @@ export function AnalysisView({
         ltv={ltv}
       />
 
-      <LoanToValuePanel
-        purchasePrice={offer}
-        financed={financed}
-        equityDown={equityDown}
-        ltv={ltv}
-        loanRate={loanRate}
-        years={years}
-        monthlyPayment={loan}
-        ltvPct={ltvPct}
-        loanRatePct={loanRatePct}
-        loanYears={loanYears}
-        onLtvPctChange={setLtvPct}
-        onLoanRatePctChange={setLoanRatePct}
-        onLoanYearsChange={setLoanYears}
-        arv={arvValue}
-      />
-
       <section id="ost" className="ff-panel space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Ostupakkumine</h2>
         <p>
@@ -899,42 +882,41 @@ export function AnalysisView({
           Kasum (ARV − pakkumine):{" "}
           <strong>{formatEuro(profit ?? 0, true)}</strong>
         </p>
-      </section>
-
-      <section className="ff-panel space-y-4 p-5 sm:p-6">
-        <div className="space-y-1">
-          <h2 className="font-display text-xl font-semibold">
-            Cash needed
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Kui palju peab laual olema enne võtmeid (pärast LTV mutuot).
-          </p>
-        </div>
-
-        <dl className="space-y-2 text-sm">
-          <Row label="Ostupakkumine" value={formatEuro(offer)} />
-          <Row
-            label={`Miinus mutuo (${formatPct(ltv)} LTV)`}
-            value={`− ${formatEuro(financed)}`}
-          />
-          <Row label="Omafinantseering" value={formatEuro(equityDown)} />
-          <Row
-            label="Sulgemiskulud"
-            value={`+ ${formatEuro(effectiveClosingTotal)}`}
-          />
-          <Row label="Remont (valitud)" value={`+ ${formatEuro(renoTotal)}`} />
-          <div className="flex items-baseline justify-between gap-4 border-t border-border pt-2 font-medium">
-            <dt>Cash needed kokku</dt>
-            <dd className="tabular-nums">{formatEuro(cashIn)}</dd>
-          </div>
-        </dl>
         <p className="text-xs text-muted-foreground">
-          LTV / intress / tähtaeg üleval „Loan to Value“ plokis. Remont =
-          „Remont“ tab; sulgemiskulud = „Tootlus & kulud“. Cap rate = NOI /
-          ostupakkumine; CoC = 12 × rahavoog / cash needed.
+          LTV, ECB intressid ja cash needed → vaheleht{" "}
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => setObjectTab("financing")}
+          >
+            Rahastus
+          </button>
+          .
         </p>
       </section>
       </>
+      ) : null}
+
+      {objectTab === "financing" ? (
+      <FinancingLendersSection
+        purchasePrice={offer}
+        financed={financed}
+        equityDown={equityDown}
+        ltv={ltv}
+        loanRate={loanRate}
+        years={years}
+        monthlyPayment={loan}
+        ltvPct={ltvPct}
+        loanRatePct={loanRatePct}
+        loanYears={loanYears}
+        onLtvPctChange={setLtvPct}
+        onLoanRatePctChange={setLoanRatePct}
+        onLoanYearsChange={setLoanYears}
+        arv={arvValue}
+        cashNeeded={cashIn}
+        closingTotal={effectiveClosingTotal}
+        renoTotal={renoTotal}
+      />
       ) : null}
 
       {objectTab === "yield" ? (

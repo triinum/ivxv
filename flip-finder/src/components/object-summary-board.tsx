@@ -8,6 +8,7 @@ import type { ItalyFlag, Listing } from "@flip-finder/shared";
 export type ObjectTabId =
   | "overview"
   | "analysis"
+  | "financing"
   | "omi"
   | "yield"
   | "reno"
@@ -17,6 +18,7 @@ export type ObjectTabId =
 export const OBJECT_TABS: { id: ObjectTabId; label: string }[] = [
   { id: "overview", label: "Objekti detailid" },
   { id: "analysis", label: "Analüüs & MAO" },
+  { id: "financing", label: "Rahastus" },
   { id: "omi", label: "OMI & turg" },
   { id: "yield", label: "Tootlus & kulud" },
   { id: "reno", label: "Remont" },
@@ -334,10 +336,10 @@ export function ObjectSummaryBoard({
           </div>
           <button
             type="button"
-            onClick={() => onTabChange("analysis")}
+            onClick={() => onTabChange("financing")}
             className="mt-3 w-full rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 hover:bg-sky-100"
           >
-            Ava LTV & MAO →
+            Kes rahastaks →
           </button>
         </section>
 
